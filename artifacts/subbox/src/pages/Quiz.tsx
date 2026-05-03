@@ -12,8 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 
-const CUSTOMER_ID = 1;
 const BOX_TYPES = ["beauty", "snacks", "books", "fitness", "home"] as const;
 type BoxType = typeof BOX_TYPES[number];
 
@@ -25,13 +25,13 @@ const BOX_COLORS: Record<BoxType, string> = {
   home: "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300",
 };
 
-function QuizForm({ boxType, onSaved }: { boxType: BoxType; onSaved: () => void }) {
+function QuizForm({ boxType, customerId, onSaved }: { boxType: BoxType; customerId: number; onSaved: () => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
 
   const questionnaire = useGetQuestionnaire(boxType, { query: { queryKey: getGetQuestionnaireQueryKey(boxType) } });
-  const preferences = useGetPreferences(CUSTOMER_ID, { query: { queryKey: getGetPreferencesQueryKey(CUSTOMER_ID) } });
+  const preferences = useGetPreferences(customerId, { query: { enabled: customerId > 0, queryKey: getGetPreferencesQueryKey(customerId) } });
   const upsert = useUpsertPreferences();
 
   const fields = questionnaire.data?.fields ?? [];
@@ -39,8 +39,8 @@ function QuizForm({ boxType, onSaved }: { boxType: BoxType; onSaved: () => void 
   const setValue = (key: string, value: unknown) => setAnswers(prev => ({ ...prev, [key]: value }));
 
   const handleSubmit = async () => {
-    await upsert.mutateAsync({ customerId: CUSTOMER_ID, data: { boxType, answers } });
-    await qc.invalidateQueries({ queryKey: getGetPreferencesQueryKey(CUSTOMER_ID) });
+    await upsert.mutateAsync({ customerId, data: { boxType, answers } });
+    await qc.invalidateQueries({ queryKey: getGetPreferencesQueryKey(customerId) });
     toast({ title: "Preferences saved!", description: `Your ${boxType} box will be curated based on your answers.` });
     onSaved();
   };
@@ -161,6 +161,8 @@ function QuizForm({ boxType, onSaved }: { boxType: BoxType; onSaved: () => void 
 }
 
 export default function Quiz() {
+  const { user } = useAuth();
+  const customerId = user?.customerId ?? 0;
   const [selectedBox, setSelectedBox] = useState<BoxType | null>(null);
   const [saved, setSaved] = useState<BoxType | null>(null);
 
@@ -206,7 +208,7 @@ export default function Quiz() {
         ) : (
           <Card>
             <CardContent className="pt-6">
-              <QuizForm boxType={selectedBox} onSaved={() => setSaved(selectedBox)} />
+              <QuizForm boxType={selectedBox} customerId={customerId} onSaved={() => setSaved(selectedBox)} />
             </CardContent>
           </Card>
         )

@@ -5,8 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Package, Star, Truck, CheckCircle, Clock } from "lucide-react";
-
-const CUSTOMER_ID = 1;
+import { useAuth } from "@/hooks/use-auth";
 
 const STATUS_META: Record<string, { label: string; icon: React.ElementType; color: string }> = {
   upcoming: { label: "Upcoming", icon: Clock, color: "text-blue-500" },
@@ -83,10 +82,12 @@ function BoxDetail({ boxId, open, onClose }: { boxId: number; open: boolean; onC
 }
 
 export default function Boxes() {
+  const { user } = useAuth();
+  const customerId = user?.customerId ?? 0;
   const [selectedBox, setSelectedBox] = useState<number | null>(null);
   const boxes = useListBoxes(
-    { customerId: CUSTOMER_ID },
-    { query: { queryKey: getListBoxesQueryKey({ customerId: CUSTOMER_ID }) } }
+    { customerId },
+    { query: { enabled: customerId > 0, queryKey: getListBoxesQueryKey({ customerId }) } }
   );
 
   return (

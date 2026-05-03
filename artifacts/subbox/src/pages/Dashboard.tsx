@@ -3,8 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Package, TrendingUp, Star, Users, CreditCard, AlertCircle } from "lucide-react";
-
-const CUSTOMER_ID = 1;
+import { useAuth } from "@/hooks/use-auth";
 
 function StatCard({ label, value, icon: Icon, trend }: { label: string; value: string | number; icon: React.ElementType; trend?: string }) {
   return (
@@ -26,10 +25,12 @@ function StatCard({ label, value, icon: Icon, trend }: { label: string; value: s
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  const customerId = user?.customerId ?? 0;
   const analytics = useGetAnalyticsDashboard({ query: { queryKey: getGetAnalyticsDashboardQueryKey() } });
   const subscriptions = useListSubscriptions(
-    { customerId: CUSTOMER_ID, status: "active" },
-    { query: { queryKey: getListSubscriptionsQueryKey({ customerId: CUSTOMER_ID, status: "active" }) } }
+    { customerId, status: "active" },
+    { query: { enabled: customerId > 0, queryKey: getListSubscriptionsQueryKey({ customerId, status: "active" }) } }
   );
   const trending = useGetTrendingProducts({ limit: 4 }, { query: { queryKey: getGetTrendingProductsQueryKey({ limit: 4 }) } });
 
@@ -39,7 +40,7 @@ export default function Dashboard() {
     <div className="page-enter space-y-8">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-serif font-bold">Welcome back, Alex</h1>
+        <h1 className="text-3xl font-serif font-bold">Welcome back, {user?.firstName ?? "there"}</h1>
         <p className="text-muted-foreground mt-1">Here's what's happening with your PersonaBox subscriptions.</p>
       </div>
 

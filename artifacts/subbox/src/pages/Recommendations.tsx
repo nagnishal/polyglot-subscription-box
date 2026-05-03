@@ -7,8 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Package, Star, TrendingUp, Sparkles } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
-const CUSTOMER_ID = 1;
 const BOX_TYPES = ["all", "beauty", "snacks", "books", "fitness", "home"] as const;
 
 function ProductCard({ name, description, category, boxType, price, avgRating, reviewCount, reason, score }: {
@@ -62,12 +62,14 @@ function ProductCard({ name, description, category, boxType, price, avgRating, r
 }
 
 export default function Recommendations() {
+  const { user } = useAuth();
+  const customerId = user?.customerId ?? 0;
   const [filter, setFilter] = useState<string>("all");
 
   const recs = useGetRecommendations(
-    CUSTOMER_ID,
+    customerId,
     { boxType: filter !== "all" ? filter : undefined, limit: 12 },
-    { query: { queryKey: getGetRecommendationsQueryKey(CUSTOMER_ID, { boxType: filter !== "all" ? filter : undefined, limit: 12 }) } }
+    { query: { enabled: customerId > 0, queryKey: getGetRecommendationsQueryKey(customerId, { boxType: filter !== "all" ? filter : undefined, limit: 12 }) } }
   );
 
   const trending = useGetTrendingProducts(

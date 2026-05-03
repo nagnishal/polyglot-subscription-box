@@ -3,8 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreditCard, CheckCircle, XCircle, Clock, RefreshCw } from "lucide-react";
-
-const CUSTOMER_ID = 1;
+import { useAuth } from "@/hooks/use-auth";
 
 const STATUS_META: Record<string, { icon: React.ElementType; color: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   succeeded: { icon: CheckCircle, color: "text-green-500", variant: "default" },
@@ -14,14 +13,16 @@ const STATUS_META: Record<string, { icon: React.ElementType; color: string; vari
 };
 
 export default function Billing() {
+  const { user } = useAuth();
+  const customerId = user?.customerId ?? 0;
   const payments = useListPayments(
-    CUSTOMER_ID,
+    customerId,
     { limit: 50 },
-    { query: { queryKey: getListPaymentsQueryKey(CUSTOMER_ID, { limit: 50 }) } }
+    { query: { enabled: customerId > 0, queryKey: getListPaymentsQueryKey(customerId, { limit: 50 }) } }
   );
   const subscriptions = useListSubscriptions(
-    { customerId: CUSTOMER_ID },
-    { query: { queryKey: getListSubscriptionsQueryKey({ customerId: CUSTOMER_ID }) } }
+    { customerId },
+    { query: { enabled: customerId > 0, queryKey: getListSubscriptionsQueryKey({ customerId }) } }
   );
 
   const totalSpent = payments.data?.payments.reduce((s, p) => s + (p.status === "succeeded" ? p.amount : 0), 0) ?? 0;

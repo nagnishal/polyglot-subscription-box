@@ -13,8 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Package, Pause, X, SkipForward, Calendar, CreditCard } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-const CUSTOMER_ID = 1;
+import { useAuth } from "@/hooks/use-auth";
 
 const STATUS_COLORS: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   active: "default",
@@ -26,20 +25,22 @@ const STATUS_COLORS: Record<string, "default" | "secondary" | "destructive" | "o
 export default function Subscriptions() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const customerId = user?.customerId ?? 0;
   const [pauseDialog, setPauseDialog] = useState<number | null>(null);
   const [cancelDialog, setCancelDialog] = useState<number | null>(null);
   const [pauseUntil, setPauseUntil] = useState("");
 
   const subs = useListSubscriptions(
-    { customerId: CUSTOMER_ID },
-    { query: { queryKey: getListSubscriptionsQueryKey({ customerId: CUSTOMER_ID }) } }
+    { customerId },
+    { query: { enabled: customerId > 0, queryKey: getListSubscriptionsQueryKey({ customerId }) } }
   );
 
   const pauseMut = usePauseSubscription();
   const cancelMut = useCancelSubscription();
   const skipMut = useSkipSubscriptionMonth();
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: getListSubscriptionsQueryKey({ customerId: CUSTOMER_ID }) });
+  const invalidate = () => qc.invalidateQueries({ queryKey: getListSubscriptionsQueryKey({ customerId }) });
 
   const handlePause = async () => {
     if (!pauseDialog || !pauseUntil) return;

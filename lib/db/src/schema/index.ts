@@ -6,3 +6,4 @@ export * from "./reviews";
 export * from "./preferences";
 export * from "./gifts";
 export * from "./payments";
+export * from "./users";

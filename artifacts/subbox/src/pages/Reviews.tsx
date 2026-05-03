@@ -10,8 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Star, Plus, MessageSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-const CUSTOMER_ID = 1;
+import { useAuth } from "@/hooks/use-auth";
 
 function StarRating({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [hover, setHover] = useState(0);
@@ -39,6 +38,8 @@ function StarRating({ value, onChange }: { value: number; onChange: (v: number) 
 export default function Reviews() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const customerId = user?.customerId ?? 0;
   const [showDialog, setShowDialog] = useState(false);
   const [rating, setRating] = useState(0);
   const [body, setBody] = useState("");
@@ -46,7 +47,7 @@ export default function Reviews() {
   const [boxId, setBoxId] = useState("");
 
   const reviews = useListReviews({}, { query: { queryKey: getListReviewsQueryKey({}) } });
-  const boxes = useListBoxes({ customerId: CUSTOMER_ID }, { query: { queryKey: getListBoxesQueryKey({ customerId: CUSTOMER_ID }) } });
+  const boxes = useListBoxes({ customerId }, { query: { enabled: customerId > 0, queryKey: getListBoxesQueryKey({ customerId }) } });
   const products = useListProducts({}, { query: { queryKey: getListProductsQueryKey({}) } });
   const createReview = useCreateReview();
 
@@ -55,7 +56,7 @@ export default function Reviews() {
       toast({ title: "Please fill in all fields", variant: "destructive" });
       return;
     }
-    await createReview.mutateAsync({ data: { customerId: CUSTOMER_ID, productId: Number(productId), boxId: Number(boxId), rating, body } });
+    await createReview.mutateAsync({ data: { customerId, productId: Number(productId), boxId: Number(boxId), rating, body } });
     await qc.invalidateQueries({ queryKey: getListReviewsQueryKey({}) });
     toast({ title: "Review submitted!", description: "Thank you for your feedback." });
     setShowDialog(false);

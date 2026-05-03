@@ -21,10 +21,10 @@ lib/api-spec/              # OpenAPI 3.0 spec (source of truth for codegen)
 - **Node.js**: v24
 - **Frontend**: React 19, Vite 7, Wouter (routing), Tailwind v4, shadcn/ui
 - **API**: Express 5, TypeScript, esbuild bundle
+- **Auth**: express-session + connect-pg-simple + bcryptjs (session stored in PostgreSQL `session` table)
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod v4, generated from OpenAPI spec via Orval
 - **Charts**: Recharts
-- **Animations**: Framer Motion available
 - **Forms**: react-hook-form + Zod
 
 ## Design System
@@ -42,51 +42,44 @@ pnpm --filter @workspace/db run push                  # Push schema changes to D
 pnpm --filter @workspace/db run seed                  # Seed sample data
 ```
 
-## Pages (all fully implemented)
+## Authentication
 
-| Route | Page | Description |
-|-------|------|-------------|
-| `/` | Dashboard | Overview: next box, stats, subscriptions, trending |
-| `/boxes` | Box History | Grid of past/upcoming boxes, click for product detail |
-| `/subscriptions` | Subscriptions | Manage plans: pause, skip, cancel |
-| `/quiz` | Preference Quiz | Per-box-type dynamic questionnaire |
-| `/recommendations` | Recommendations | AI-powered + trending product grid |
-| `/reviews` | Reviews | Community reviews with rating summary |
-| `/gifts` | Gift Subscriptions | Send/manage gift boxes |
-| `/billing` | Billing Portal | Payment history + active plan billing |
-| `/vendor` | Vendor Portal | Partner submissions, approve/reject |
-| `/analytics` | Analytics | Revenue charts, inventory forecast, churn |
+- **Login**: `POST /api/auth/login` (email + password)
+- **Register**: `POST /api/auth/register` (email, password, role: customer|vendor, firstName, lastName, companyName?)
+- **Logout**: `POST /api/auth/logout`
+- **Current user**: `GET /api/auth/me`
+- Sessions stored in PostgreSQL `session` table via `connect-pg-simple`
+- `SESSION_SECRET` env var required
+- Role-based routing: customers see Customer Portal; vendors see Vendor Portal
 
-## API Routes (all implemented)
+### Demo Accounts
 
-- `GET /api/healthz` — health check
-- `GET/POST /api/customers` — customer management
-- `GET/PATCH /api/customers/:id` — individual customer
-- `GET/POST /api/customers/:id/addresses` — addresses
-- `GET/POST /api/subscriptions` — subscriptions
-- `GET/PATCH/DELETE /api/subscriptions/:id` — manage subscription
-- `POST /api/subscriptions/:id/pause` — pause with resume date
-- `POST /api/subscriptions/:id/cancel` — cancel
-- `POST /api/subscriptions/:id/skip` — skip a month
-- `GET/PUT /api/customers/:id/preferences` — preferences
-- `GET /api/questionnaire/:boxType` — dynamic quiz questions
-- `GET /api/boxes` — box history
-- `GET /api/boxes/:id` — box detail with products
-- `GET /api/products` — product catalog
-- `GET /api/recommendations/:customerId` — personalized recs
-- `GET /api/products/trending` — trending products
-- `GET/POST /api/reviews` — reviews
-- `GET/POST /api/gifts` — gift subscriptions
-- `GET /api/customers/:id/payments` — billing history
-- `GET/POST /api/vendors` — vendor management
-- `GET/PATCH /api/vendors/:id` — vendor detail
-- `GET /api/analytics/dashboard` — platform metrics
-- `GET /api/analytics/inventory-forecast` — stock forecasting
-- `GET /api/analytics/churn` — churn analysis
-- `GET /api/analytics/box-ratings` — rating trends
+| Role | Email | Password |
+|------|-------|----------|
+| Customer | alex@demo.com | demo123 |
+| Vendor | vendor@demo.com | demo123 |
 
-## Database Schema (8 tables)
+## Pages (all fully implemented with real auth)
 
+| Route | Role | Page | Description |
+|-------|------|------|-------------|
+| `/login` | public | Login | Email + password sign-in |
+| `/register` | public | Register | Role selector (Customer/Vendor) + signup form |
+| `/` | customer | Dashboard | Overview: next box, stats, subscriptions, trending |
+| `/boxes` | customer | Box History | Grid of past/upcoming boxes, click for product detail |
+| `/subscriptions` | customer | Subscriptions | Manage plans: pause, skip, cancel |
+| `/quiz` | customer | Preference Quiz | Per-box-type dynamic questionnaire |
+| `/recommendations` | customer | Recommendations | AI-powered + trending product grid |
+| `/reviews` | customer | Reviews | Community reviews with rating summary |
+| `/gifts` | customer | Gift Subscriptions | Send/manage gift boxes |
+| `/billing` | customer | Billing Portal | Payment history + active plan billing |
+| `/vendor` | both | Vendor Portal | Partner submissions, approve/reject |
+| `/analytics` | both | Analytics | Revenue charts, inventory forecast, churn |
+
+## Database Schema (9 tables)
+
+- `users` — auth accounts (email, passwordHash, role, customerId|vendorId FK)
+- `session` — express-session storage (connect-pg-simple)
 - `customers` — subscriber accounts
 - `addresses` — shipping addresses
 - `plans` — subscription plan catalog
@@ -100,16 +93,10 @@ pnpm --filter @workspace/db run seed                  # Seed sample data
 - `gift_subscriptions` — gift purchases
 - `payments` — billing/payment history
 
-## Current Demo User
-
-- Customer ID: 1 (Alex Johnson, alex.johnson@email.com)
-- Has 2 active subscriptions: Beauty Monthly + Books Monthly
-- 9 boxes seeded (6 beauty, 2 books, 1 fitness)
-- 5 reviews, 9 payments, 1 pending gift
-
 ## Important Notes
 
 - `lib/api-zod/src/index.ts` must only export from `./generated/api` (no `.schemas` sub-file)
-- `CURRENT_CUSTOMER_ID = 1` is hardcoded in all frontend pages (no auth implemented)
 - Vendor POST uses `SubmitVendorBody` (not `CreateVendorBody`) from Zod — matches OpenAPI
-- `SESSION_SECRET` env var available (for future auth integration)
+- `SESSION_SECRET` env var is set in environment secrets
+- Session table must exist in DB before server starts (created via `CREATE TABLE IF NOT EXISTS "session"`)
+- All customer pages use `useAuth()` to get `user.customerId` dynamically (no hardcoded IDs)

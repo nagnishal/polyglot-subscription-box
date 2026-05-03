@@ -12,8 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Gift, Plus, Heart, CheckCircle, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-const CUSTOMER_ID = 1;
+import { useAuth } from "@/hooks/use-auth";
 
 const PLAN_IDS: Record<string, number> = { beauty: 1, snacks: 3, books: 5, fitness: 6, home: 7 };
 
@@ -26,6 +25,8 @@ const STATUS_ICONS: Record<string, React.ElementType> = {
 export default function Gifts() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const customerId = user?.customerId ?? 0;
   const [showDialog, setShowDialog] = useState(false);
   const [form, setForm] = useState({
     recipientEmail: "", recipientName: "", boxType: "beauty",
@@ -33,8 +34,8 @@ export default function Gifts() {
   });
 
   const gifts = useListGifts(
-    { purchaserId: CUSTOMER_ID },
-    { query: { queryKey: getListGiftsQueryKey({ purchaserId: CUSTOMER_ID }) } }
+    { purchaserId: customerId },
+    { query: { enabled: customerId > 0, queryKey: getListGiftsQueryKey({ purchaserId: customerId }) } }
   );
   const createGift = useCreateGift();
 
@@ -45,7 +46,7 @@ export default function Gifts() {
     }
     await createGift.mutateAsync({
       data: {
-        purchaserId: CUSTOMER_ID,
+        purchaserId: customerId,
         recipientEmail: form.recipientEmail,
         recipientName: form.recipientName,
         boxType: form.boxType,
@@ -55,7 +56,7 @@ export default function Gifts() {
         startDate: form.startDate,
       },
     });
-    await qc.invalidateQueries({ queryKey: getListGiftsQueryKey({ purchaserId: CUSTOMER_ID }) });
+    await qc.invalidateQueries({ queryKey: getListGiftsQueryKey({ purchaserId: customerId }) });
     toast({ title: "Gift subscription created!", description: `A ${form.boxType} box will be sent to ${form.recipientName}.` });
     setShowDialog(false);
     setForm({ recipientEmail: "", recipientName: "", boxType: "beauty", months: "3", message: "", startDate: "" });
