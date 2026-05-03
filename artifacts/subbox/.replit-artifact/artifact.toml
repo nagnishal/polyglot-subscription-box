@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "PersonaBox – Subscription Box Platform"
+version = "1.0.0"
+id = "artifacts/subbox"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24988
+
+[services.development]
+run = "pnpm --filter @workspace/subbox run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/subbox", "run", "build" ]
+publicDir = "artifacts/subbox/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24988"
+BASE_PATH = "/"

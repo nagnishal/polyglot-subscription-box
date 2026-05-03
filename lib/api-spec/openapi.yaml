@@ -1,22 +1,43 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: PersonaBox Subscription Box Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: customers
+    description: Customer account management
+  - name: subscriptions
+    description: Subscription management
+  - name: preferences
+    description: Preference questionnaire
+  - name: boxes
+    description: Box management and history
+  - name: products
+    description: Product catalog
+  - name: recommendations
+    description: Personalized recommendations
+  - name: reviews
+    description: Reviews and ratings
+  - name: gifts
+    description: Gift subscriptions
+  - name: vendors
+    description: Vendor submission portal
+  - name: analytics
+    description: Analytics and forecasting
+  - name: billing
+    description: Billing and payments
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +45,1166 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── CUSTOMERS ────────────────────────────────────────────────
+  /customers:
+    get:
+      operationId: listCustomers
+      tags: [customers]
+      summary: List customers
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of customers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customers:
+                    type: array
+                    items: { $ref: "#/components/schemas/Customer" }
+                  total: { type: integer }
+                required: [customers, total]
+    post:
+      operationId: createCustomer
+      tags: [customers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCustomerBody" }
+      responses:
+        "201":
+          description: Customer created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+
+  /customers/{customerId}:
+    get:
+      operationId: getCustomer
+      tags: [customers]
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Customer detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+    patch:
+      operationId: updateCustomer
+      tags: [customers]
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateCustomerBody" }
+      responses:
+        "200":
+          description: Updated customer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+
+  /customers/{customerId}/addresses:
+    get:
+      operationId: listAddresses
+      tags: [customers]
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: List of addresses
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Address" }
+    post:
+      operationId: createAddress
+      tags: [customers]
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAddressBody" }
+      responses:
+        "201":
+          description: Address created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Address" }
+
+  # ─── SUBSCRIPTIONS ────────────────────────────────────────────
+  /subscriptions:
+    get:
+      operationId: listSubscriptions
+      tags: [subscriptions]
+      parameters:
+        - name: customerId
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, paused, cancelled, gift]
+        - name: boxType
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: List of subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subscriptions:
+                    type: array
+                    items: { $ref: "#/components/schemas/Subscription" }
+                  total: { type: integer }
+                required: [subscriptions, total]
+    post:
+      operationId: createSubscription
+      tags: [subscriptions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSubscriptionBody" }
+      responses:
+        "201":
+          description: Subscription created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+
+  /subscriptions/{subscriptionId}:
+    get:
+      operationId: getSubscription
+      tags: [subscriptions]
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Subscription detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+    patch:
+      operationId: updateSubscription
+      tags: [subscriptions]
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateSubscriptionBody" }
+      responses:
+        "200":
+          description: Updated subscription
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+
+  /subscriptions/{subscriptionId}/pause:
+    post:
+      operationId: pauseSubscription
+      tags: [subscriptions]
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pauseUntil: { type: string, format: date }
+              required: [pauseUntil]
+      responses:
+        "200":
+          description: Subscription paused
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+
+  /subscriptions/{subscriptionId}/cancel:
+    post:
+      operationId: cancelSubscription
+      tags: [subscriptions]
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+              required: []
+      responses:
+        "200":
+          description: Subscription cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+
+  /subscriptions/{subscriptionId}/skip:
+    post:
+      operationId: skipSubscriptionMonth
+      tags: [subscriptions]
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Month skipped
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+
+  # ─── PREFERENCES ─────────────────────────────────────────────
+  /customers/{customerId}/preferences:
+    get:
+      operationId: getPreferences
+      tags: [preferences]
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Customer preferences
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferences" }
+    put:
+      operationId: upsertPreferences
+      tags: [preferences]
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertPreferencesBody" }
+      responses:
+        "200":
+          description: Preferences saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferences" }
+
+  /questionnaire/{boxType}:
+    get:
+      operationId: getQuestionnaire
+      tags: [preferences]
+      summary: Get dynamic questionnaire schema for a box type
+      parameters:
+        - name: boxType
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [beauty, snacks, books, fitness, home]
+      responses:
+        "200":
+          description: Questionnaire schema
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Questionnaire" }
+
+  # ─── BOXES ───────────────────────────────────────────────────
+  /boxes:
+    get:
+      operationId: listBoxes
+      tags: [boxes]
+      parameters:
+        - name: customerId
+          in: query
+          schema: { type: integer }
+        - name: subscriptionId
+          in: query
+          schema: { type: integer }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: List of boxes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  boxes:
+                    type: array
+                    items: { $ref: "#/components/schemas/Box" }
+                  total: { type: integer }
+                required: [boxes, total]
+
+  /boxes/{boxId}:
+    get:
+      operationId: getBox
+      tags: [boxes]
+      parameters:
+        - name: boxId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Box detail with products
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BoxDetail" }
+
+  # ─── PRODUCTS ────────────────────────────────────────────────
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: vendorId
+          in: query
+          schema: { type: integer }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: Product list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items: { $ref: "#/components/schemas/Product" }
+                  total: { type: integer }
+                required: [products, total]
+    post:
+      operationId: createProduct
+      tags: [products]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProductBody" }
+      responses:
+        "201":
+          description: Product created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+
+  /products/{productId}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Product detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+
+  # ─── RECOMMENDATIONS ─────────────────────────────────────────
+  /customers/{customerId}/recommendations:
+    get:
+      operationId: getRecommendations
+      tags: [recommendations]
+      summary: Get personalized product recommendations
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: boxType
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+      responses:
+        "200":
+          description: Personalized recommendations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recommendations:
+                    type: array
+                    items: { $ref: "#/components/schemas/Recommendation" }
+                  modelVersion: { type: string }
+                required: [recommendations, modelVersion]
+
+  /recommendations/trending:
+    get:
+      operationId: getTrendingProducts
+      tags: [recommendations]
+      parameters:
+        - name: boxType
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 8 }
+      responses:
+        "200":
+          description: Trending products
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Product" }
+
+  # ─── REVIEWS ─────────────────────────────────────────────────
+  /reviews:
+    get:
+      operationId: listReviews
+      tags: [reviews]
+      parameters:
+        - name: productId
+          in: query
+          schema: { type: integer }
+        - name: customerId
+          in: query
+          schema: { type: integer }
+        - name: boxId
+          in: query
+          schema: { type: integer }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: List of reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reviews:
+                    type: array
+                    items: { $ref: "#/components/schemas/Review" }
+                  total: { type: integer }
+                required: [reviews, total]
+    post:
+      operationId: createReview
+      tags: [reviews]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateReviewBody" }
+      responses:
+        "201":
+          description: Review created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+
+  # ─── GIFTS ───────────────────────────────────────────────────
+  /gifts:
+    get:
+      operationId: listGifts
+      tags: [gifts]
+      parameters:
+        - name: purchaserId
+          in: query
+          schema: { type: integer }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: Gift subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gifts:
+                    type: array
+                    items: { $ref: "#/components/schemas/GiftSubscription" }
+                  total: { type: integer }
+                required: [gifts, total]
+    post:
+      operationId: createGift
+      tags: [gifts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateGiftBody" }
+      responses:
+        "201":
+          description: Gift subscription created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftSubscription" }
+
+  # ─── BILLING ─────────────────────────────────────────────────
+  /customers/{customerId}/payments:
+    get:
+      operationId: listPayments
+      tags: [billing]
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: Payment history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payments:
+                    type: array
+                    items: { $ref: "#/components/schemas/Payment" }
+                  total: { type: integer }
+                required: [payments, total]
+
+  # ─── VENDORS ─────────────────────────────────────────────────
+  /vendors:
+    get:
+      operationId: listVendors
+      tags: [vendors]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected]
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: Vendor list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  vendors:
+                    type: array
+                    items: { $ref: "#/components/schemas/Vendor" }
+                  total: { type: integer }
+                required: [vendors, total]
+    post:
+      operationId: submitVendor
+      tags: [vendors]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateVendorBody" }
+      responses:
+        "201":
+          description: Vendor submitted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vendor" }
+
+  /vendors/{vendorId}:
+    get:
+      operationId: getVendor
+      tags: [vendors]
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Vendor detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vendor" }
+    patch:
+      operationId: updateVendor
+      tags: [vendors]
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateVendorBody" }
+      responses:
+        "200":
+          description: Updated vendor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vendor" }
+
+  # ─── ANALYTICS ───────────────────────────────────────────────
+  /analytics/dashboard:
+    get:
+      operationId: getAnalyticsDashboard
+      tags: [analytics]
+      summary: High-level platform metrics
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsDashboard" }
+
+  /analytics/inventory-forecast:
+    get:
+      operationId: getInventoryForecast
+      tags: [analytics]
+      summary: Inventory demand forecast for next cycle
+      parameters:
+        - name: boxType
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Inventory forecast
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InventoryForecast" }
+
+  /analytics/churn:
+    get:
+      operationId: getChurnAnalytics
+      tags: [analytics]
+      summary: Churn trends and cancellation reasons
+      responses:
+        "200":
+          description: Churn analytics
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChurnAnalytics" }
+
+  /analytics/box-ratings:
+    get:
+      operationId: getBoxRatings
+      tags: [analytics]
+      summary: Average ratings per box type over time
+      responses:
+        "200":
+          description: Box ratings over time
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BoxRatingPoint" }
+
+# ─── COMPONENTS ──────────────────────────────────────────────────
 components:
   schemas:
     HealthStatus:
       type: object
       properties:
-        status:
-          type: string
-      required:
-        - status
+        status: { type: string }
+      required: [status]
 
+    Customer:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        activeSubscriptions: { type: integer }
+        totalBoxes: { type: integer }
+      required: [id, email, firstName, lastName, createdAt, activeSubscriptions, totalBoxes]
+
+    CreateCustomerBody:
+      type: object
+      properties:
+        email: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        avatarUrl: { type: string }
+      required: [email, firstName, lastName]
+
+    UpdateCustomerBody:
+      type: object
+      properties:
+        email: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        avatarUrl: { type: string }
+
+    Address:
+      type: object
+      properties:
+        id: { type: integer }
+        customerId: { type: integer }
+        label: { type: string }
+        street: { type: string }
+        city: { type: string }
+        state: { type: string }
+        zip: { type: string }
+        country: { type: string }
+        isDefault: { type: boolean }
+      required: [id, customerId, label, street, city, state, zip, country, isDefault]
+
+    CreateAddressBody:
+      type: object
+      properties:
+        label: { type: string }
+        street: { type: string }
+        city: { type: string }
+        state: { type: string }
+        zip: { type: string }
+        country: { type: string }
+        isDefault: { type: boolean }
+      required: [label, street, city, state, zip, country]
+
+    Subscription:
+      type: object
+      properties:
+        id: { type: integer }
+        customerId: { type: integer }
+        boxType: { type: string }
+        planId: { type: integer }
+        planName: { type: string }
+        billingCycle: { type: string, enum: [monthly, quarterly, annual] }
+        status: { type: string, enum: [active, paused, cancelled, gift] }
+        price: { type: number }
+        nextBillingDate: { type: string, format: date, nullable: true }
+        nextShipDate: { type: string, format: date, nullable: true }
+        pauseUntil: { type: string, format: date, nullable: true }
+        startDate: { type: string, format: date }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, customerId, boxType, planId, planName, billingCycle, status, price, startDate, createdAt]
+
+    CreateSubscriptionBody:
+      type: object
+      properties:
+        customerId: { type: integer }
+        boxType: { type: string }
+        planId: { type: integer }
+        billingCycle: { type: string, enum: [monthly, quarterly, annual] }
+        addressId: { type: integer }
+        startDate: { type: string, format: date }
+      required: [customerId, boxType, planId, billingCycle, addressId]
+
+    UpdateSubscriptionBody:
+      type: object
+      properties:
+        planId: { type: integer }
+        billingCycle: { type: string, enum: [monthly, quarterly, annual] }
+        addressId: { type: integer }
+
+    Preferences:
+      type: object
+      properties:
+        id: { type: integer }
+        customerId: { type: integer }
+        boxType: { type: string }
+        answers:
+          type: object
+          additionalProperties: true
+        updatedAt: { type: string, format: date-time }
+      required: [id, customerId, boxType, answers, updatedAt]
+
+    UpsertPreferencesBody:
+      type: object
+      properties:
+        boxType: { type: string }
+        answers:
+          type: object
+          additionalProperties: true
+      required: [boxType, answers]
+
+    QuestionnaireField:
+      type: object
+      properties:
+        key: { type: string }
+        label: { type: string }
+        type: { type: string, enum: [text, select, multiselect, range, boolean] }
+        options:
+          type: array
+          items: { type: string }
+        required: { type: boolean }
+      required: [key, label, type, required]
+
+    Questionnaire:
+      type: object
+      properties:
+        boxType: { type: string }
+        title: { type: string }
+        fields:
+          type: array
+          items: { $ref: "#/components/schemas/QuestionnaireField" }
+      required: [boxType, title, fields]
+
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        category: { type: string }
+        boxType: { type: string }
+        imageUrl: { type: string, nullable: true }
+        price: { type: number }
+        vendorId: { type: integer, nullable: true }
+        vendorName: { type: string, nullable: true }
+        avgRating: { type: number }
+        reviewCount: { type: integer }
+        attributes:
+          type: object
+          additionalProperties: true
+        inStock: { type: boolean }
+        stockQty: { type: integer }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, description, category, boxType, price, avgRating, reviewCount, inStock, stockQty, createdAt]
+
+    CreateProductBody:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        category: { type: string }
+        boxType: { type: string }
+        imageUrl: { type: string }
+        price: { type: number }
+        vendorId: { type: integer }
+        attributes:
+          type: object
+          additionalProperties: true
+        stockQty: { type: integer }
+      required: [name, description, category, boxType, price, stockQty]
+
+    Box:
+      type: object
+      properties:
+        id: { type: integer }
+        subscriptionId: { type: integer }
+        customerId: { type: integer }
+        boxType: { type: string }
+        shipDate: { type: string, format: date }
+        status: { type: string, enum: [upcoming, shipped, delivered, rated] }
+        trackingNumber: { type: string, nullable: true }
+        rating: { type: number, nullable: true }
+        productCount: { type: integer }
+        totalValue: { type: number }
+        imageUrl: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, subscriptionId, customerId, boxType, shipDate, status, productCount, totalValue, createdAt]
+
+    BoxDetail:
+      allOf:
+        - $ref: "#/components/schemas/Box"
+        - type: object
+          properties:
+            products:
+              type: array
+              items: { $ref: "#/components/schemas/Product" }
+          required: [products]
+
+    Recommendation:
+      type: object
+      properties:
+        product: { $ref: "#/components/schemas/Product" }
+        score: { type: number }
+        reason: { type: string }
+      required: [product, score, reason]
+
+    Review:
+      type: object
+      properties:
+        id: { type: integer }
+        customerId: { type: integer }
+        customerName: { type: string }
+        customerAvatar: { type: string, nullable: true }
+        productId: { type: integer }
+        productName: { type: string }
+        boxId: { type: integer }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, customerId, customerName, productId, productName, boxId, rating, body, createdAt]
+
+    CreateReviewBody:
+      type: object
+      properties:
+        customerId: { type: integer }
+        productId: { type: integer }
+        boxId: { type: integer }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string }
+      required: [customerId, productId, boxId, rating, body]
+
+    GiftSubscription:
+      type: object
+      properties:
+        id: { type: integer }
+        purchaserId: { type: integer }
+        purchaserName: { type: string }
+        recipientEmail: { type: string }
+        recipientName: { type: string }
+        boxType: { type: string }
+        planId: { type: integer }
+        months: { type: integer }
+        message: { type: string, nullable: true }
+        startDate: { type: string, format: date }
+        status: { type: string, enum: [pending, active, completed] }
+        createdAt: { type: string, format: date-time }
+      required: [id, purchaserId, purchaserName, recipientEmail, recipientName, boxType, planId, months, startDate, status, createdAt]
+
+    CreateGiftBody:
+      type: object
+      properties:
+        purchaserId: { type: integer }
+        recipientEmail: { type: string }
+        recipientName: { type: string }
+        boxType: { type: string }
+        planId: { type: integer }
+        months: { type: integer }
+        message: { type: string }
+        startDate: { type: string, format: date }
+      required: [purchaserId, recipientEmail, recipientName, boxType, planId, months, startDate]
+
+    Payment:
+      type: object
+      properties:
+        id: { type: integer }
+        customerId: { type: integer }
+        subscriptionId: { type: integer }
+        amount: { type: number }
+        currency: { type: string }
+        status: { type: string, enum: [pending, succeeded, failed, refunded] }
+        billingPeriod: { type: string }
+        method: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, customerId, subscriptionId, amount, currency, status, billingPeriod, method, createdAt]
+
+    Vendor:
+      type: object
+      properties:
+        id: { type: integer }
+        companyName: { type: string }
+        contactName: { type: string }
+        email: { type: string }
+        website: { type: string, nullable: true }
+        category: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [pending, approved, rejected] }
+        logoUrl: { type: string, nullable: true }
+        productCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+      required: [id, companyName, contactName, email, category, description, status, productCount, createdAt]
+
+    CreateVendorBody:
+      type: object
+      properties:
+        companyName: { type: string }
+        contactName: { type: string }
+        email: { type: string }
+        website: { type: string }
+        category: { type: string }
+        description: { type: string }
+        logoUrl: { type: string }
+      required: [companyName, contactName, email, category, description]
+
+    UpdateVendorBody:
+      type: object
+      properties:
+        status: { type: string, enum: [pending, approved, rejected] }
+        companyName: { type: string }
+        contactName: { type: string }
+        email: { type: string }
+        website: { type: string }
+        category: { type: string }
+        description: { type: string }
+
+    AnalyticsDashboard:
+      type: object
+      properties:
+        totalCustomers: { type: integer }
+        activeSubscriptions: { type: integer }
+        monthlyRevenue: { type: number }
+        boxesShippedThisMonth: { type: integer }
+        avgBoxRating: { type: number }
+        pendingVendors: { type: integer }
+        churnRate: { type: number }
+        revenueByBoxType:
+          type: array
+          items:
+            type: object
+            properties:
+              boxType: { type: string }
+              revenue: { type: number }
+              count: { type: integer }
+            required: [boxType, revenue, count]
+        subscriptionsByStatus:
+          type: array
+          items:
+            type: object
+            properties:
+              status: { type: string }
+              count: { type: integer }
+            required: [status, count]
+        monthlyRevenueChart:
+          type: array
+          items:
+            type: object
+            properties:
+              month: { type: string }
+              revenue: { type: number }
+            required: [month, revenue]
+      required:
+        - totalCustomers
+        - activeSubscriptions
+        - monthlyRevenue
+        - boxesShippedThisMonth
+        - avgBoxRating
+        - pendingVendors
+        - churnRate
+        - revenueByBoxType
+        - subscriptionsByStatus
+        - monthlyRevenueChart
+
+    InventoryForecast:
+      type: object
+      properties:
+        productId: { type: integer }
+        productName: { type: string }
+        boxType: { type: string }
+        currentStock: { type: integer }
+        forecastedDemand: { type: integer }
+        shortfall: { type: integer }
+        status: { type: string, enum: [ok, low, critical] }
+      required: [productId, productName, boxType, currentStock, forecastedDemand, shortfall, status]
+
+    ChurnAnalytics:
+      type: object
+      properties:
+        churnRate: { type: number }
+        cancellationsThisMonth: { type: integer }
+        topReasons:
+          type: array
+          items:
+            type: object
+            properties:
+              reason: { type: string }
+              count: { type: integer }
+            required: [reason, count]
+        churnByBoxType:
+          type: array
+          items:
+            type: object
+            properties:
+              boxType: { type: string }
+              rate: { type: number }
+            required: [boxType, rate]
+      required: [churnRate, cancellationsThisMonth, topReasons, churnByBoxType]
+
+    BoxRatingPoint:
+      type: object
+      properties:
+        month: { type: string }
+        boxType: { type: string }
+        avgRating: { type: number }
+        count: { type: integer }
+      required: [month, boxType, avgRating, count]
