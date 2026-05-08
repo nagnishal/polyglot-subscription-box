@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api/index.mjs"
+      "destination": "https://dav-lab-exam.onrender.com/api/$1"
     },
     {
       "source": "/(.*)",
