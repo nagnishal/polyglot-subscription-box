@@ -44,6 +44,7 @@ app.use(
   session({
     store: new PgSession({
       pool,
+      schemaName: "public",
       tableName: "session",
     }),
     secret: sessionSecret,
