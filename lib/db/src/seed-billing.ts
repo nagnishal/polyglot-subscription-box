@@ -9,11 +9,8 @@ async function main() {
   // 1. Insert billing information
   const [billingInfo] = await db.insert(billingInformationTable).values({
     customerId,
-    cardLast4: "4242",
-    cardBrand: "visa",
-    expMonth: 12,
-    expYear: 2026,
-    isDefault: true,
+    cardLastFour: "4242",
+    cardExpiry: "12/26",
   }).returning();
   
   console.log(`Inserted billing info: ${billingInfo.id}`);

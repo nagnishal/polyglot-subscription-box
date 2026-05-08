@@ -64,7 +64,7 @@ async function seedDemoAccounts() {
 
     if (acc.role === "vendor") {
       const [v] = await db.insert(vendorsTable).values({
-        companyName: acc.companyName ?? `${acc.firstName}'s Store`,
+        companyName: (acc as any).companyName ?? `${acc.firstName}'s Store`,
         contactName: `${acc.firstName} ${acc.lastName}`,
         email: acc.email,
         category: "beauty",
