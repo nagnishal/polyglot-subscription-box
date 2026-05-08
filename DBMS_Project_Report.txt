@@ -1,0 +1,484 @@
+================================================================================
+                          DBMS PROJECT REPORT
+================================================================================
+
+Project Title: PersonaBox – AI-Powered Curated Subscription Box Platform
+
+================================================================================
+                          BASIC INFORMATION
+================================================================================
+
+  Field               Details
+  ─────────────────── ──────────────────────────────────────────────────────
+  Project Title       PersonaBox – AI-Powered Curated Subscription Box Platform
+  Problem Statement   Curated Subscription Box Management System
+  Student Name(s)     [Your Name(s)]
+  Roll Number(s)      [Your Roll Number(s)]
+  Date                08 May 2026
+
+================================================================================
+1. ABSTRACT
+================================================================================
+
+PersonaBox is a full-stack curated subscription box platform that connects
+vendors with customers through personalized product delivery. The system solves
+the problem of impersonal subscription services by using quiz-based preference
+profiling and AI-driven product recommendations. Built using PostgreSQL for
+structured transactional data and MongoDB for flexible unstructured metadata,
+the application leverages a polyglot persistence architecture. The backend is
+implemented in Node.js with Express and Drizzle ORM, while the frontend uses
+React with TypeScript and Vite. Key achievements include role-based access
+control (customer, vendor, admin), BCNF-normalized relational schema design,
+and a recommendation engine that matches products to customer preferences
+stored in MongoDB.
+
+================================================================================
+2. PROBLEM STATEMENT
+================================================================================
+
+Subscription box services often deliver generic products that do not align with
+individual customer preferences, leading to poor retention and low satisfaction.
+This project builds PersonaBox, a curated subscription platform that uses
+quiz-based profiling and flexible product attributes to deliver highly
+personalized boxes across multiple categories (beauty, snacks, books, fitness,
+home), connecting vendors directly with subscribers through an integrated
+multi-role management system.
+
+================================================================================
+3. OBJECTIVES
+================================================================================
+
+  1. Design a BCNF-normalized PostgreSQL database for users, subscriptions,
+     payments, and transactional data with full referential integrity.
+  2. Implement MongoDB for flexible, schema-less storage of customer
+     preferences, product attributes, and reviews.
+  3. Build RESTful APIs using Node.js/Express for seamless frontend-backend
+     integration with role-based authentication.
+  4. Create role-specific dashboards for customers, vendors, and administrators
+     with real-time analytics.
+  5. Develop a quiz-based recommendation engine that matches products to
+     customer preferences using a polyglot persistence approach.
+
+================================================================================
+4. TECHNOLOGY STACK
+================================================================================
+
+  Component           Technology Used
+  ─────────────────── ──────────────────────────────────────────────────────
+  SQL Database        PostgreSQL (hosted on Supabase)
+  NoSQL Database      MongoDB Atlas
+  Backend             Node.js + Express + TypeScript
+  ORM / Query Builder Drizzle ORM (PostgreSQL), Mongoose (MongoDB)
+  Frontend            React + TypeScript + Vite
+  UI Components       shadcn/ui, Radix UI, Lucide Icons
+  Routing             Wouter (client-side), Express Router (server-side)
+  State Management    TanStack React Query
+  Validation          Zod (v4) + drizzle-zod
+  Authentication      Session-based (express-session)
+  Package Manager     pnpm (monorepo workspace)
+  Other Tools         dotenv, pino (logging), pg (PostgreSQL driver)
+
+================================================================================
+5. DATABASE DESIGN SUMMARY
+================================================================================
+
+5.1 SQL Tables Created (PostgreSQL)
+────────────────────────────────────
+
+  #   Table Name              Description
+  ──  ──────────────────────  ──────────────────────────────────────────────
+  1.  users                   Stores user accounts with role (customer/
+                              vendor/admin), email, password hash, and
+                              foreign keys to customers or vendors tables.
+  2.  customers               Stores customer profiles – name, email, phone,
+                              address, pincode, state, and avatar URL.
+  3.  addresses               Stores multiple delivery addresses per customer
+                              with label, street, city, state, zip, and
+                              default flag.
+  4.  vendors                 Stores vendor/company profiles – company name,
+                              contact, category, description, status
+                              (pending/approved), and logo URL.
+  5.  products                Stores product catalog – name, description,
+                              category, box type, price, vendor FK, stock
+                              quantity, and JSONB attributes.
+  6.  box_types               Lookup table for box categories (beauty, snacks,
+                              books, fitness, home) – BCNF normalized.
+  7.  billing_cycles          Lookup table for billing intervals (monthly,
+                              quarterly) – BCNF normalized.
+  8.  subscription_plans      Links box_type + billing_cycle to a price –
+                              BCNF normalized composite entity.
+  9.  subscriptions           Stores active customer subscriptions with plan,
+                              address, status (active/paused/cancelled/gift),
+                              start date, and cancellation details.
+  10. delivery_schedules      Stores per-subscription delivery dates and
+                              their status (scheduled/skipped/processed).
+  11. boxes                   Stores individual shipped boxes – subscription
+                              FK, ship date, tracking number, status
+                              (upcoming/shipped/delivered/rated), and rating.
+  12. box_products            Junction table linking boxes to products
+                              (many-to-many).
+  13. payments                Stores payment transactions – customer,
+                              subscription, billing info FKs, amount,
+                              currency, status, and billing period.
+  14. billing_information     Stores saved payment methods – card last four,
+                              expiry, method type, linked address.
+  15. reviews                 Stores customer reviews – customer, product, and
+                              box FKs, rating (1-5), and review body.
+  16. preferences             Stores customer box-type preferences with JSONB
+                              quiz answers and timestamp.
+  17. gift_subscriptions      Stores gift purchases – purchaser FK, recipient
+                              details, plan, duration, message, and status.
+
+5.2 MongoDB Collections Created
+────────────────────────────────
+
+  #   Collection Name         Description
+  ──  ──────────────────────  ──────────────────────────────────────────────
+  1.  customerpreferences     Stores dynamic, schema-flexible quiz answers
+                              per customer per box type. Includes subscription
+                              preferences (delivery day, gift wrapping,
+                              surprise mode, notification settings).
+  2.  productattributes       Stores rich, unstructured product metadata that
+                              varies by category (e.g., skinType/SPF for
+                              beauty, calories/allergens for snacks,
+                              author/pages for books). Also stores tags and
+                              collaborative filtering scores.
+  3.  reviews                 Stores customer reviews with flexible metadata
+                              fields (pros/cons, fit, flavor, images) that
+                              cannot be captured in a fixed relational schema.
+
+5.3 How SQL and MongoDB Work Together
+──────────────────────────────────────
+
+PostgreSQL stores all structured, transactional data requiring ACID compliance:
+user accounts, customer/vendor profiles, subscriptions, payments, boxes, and
+delivery schedules. MongoDB stores semi-structured and unstructured data that
+varies by category: customer quiz preferences (different questions per box
+type), product attributes (different fields for beauty vs. books vs. snacks),
+and reviews with dynamic metadata.
+
+The two databases are linked through shared integer IDs:
+  - customer_id links PostgreSQL customers to MongoDB customerpreferences
+    and reviews.
+  - product_id links PostgreSQL products to MongoDB productattributes.
+  - box_id links PostgreSQL boxes to MongoDB reviews.
+
+The recommendation engine reads customer preferences from MongoDB, matches
+them against product attributes in MongoDB, and then creates subscription
+boxes using PostgreSQL transactional tables.
+
+================================================================================
+6. SAMPLE SQL QUERIES (5 examples)
+================================================================================
+
+Query 1: Retrieve all active subscriptions with customer and plan details
+─────────────────────────────────────────────────────────────────────────────
+
+  SELECT s.id, c.first_name, c.last_name, c.email,
+         bt.name AS box_type, bc.name AS billing_cycle,
+         sp.price, s.status, s.start_date
+  FROM subscriptions s
+  JOIN customers c ON s.customer_id = c.id
+  JOIN subscription_plans sp ON s.plan_id = sp.id
+  JOIN box_types bt ON sp.box_type_id = bt.id
+  JOIN billing_cycles bc ON sp.billing_cycle_id = bc.id
+  WHERE s.status = 'active'
+  ORDER BY s.start_date DESC;
+
+Query 2: Calculate monthly revenue grouped by box type
+─────────────────────────────────────────────────────────────────────────────
+
+  SELECT bt.name AS box_type,
+         DATE_TRUNC('month', p.created_at) AS month,
+         SUM(CAST(p.amount AS DECIMAL)) AS total_revenue,
+         COUNT(p.id) AS transaction_count
+  FROM payments p
+  JOIN subscriptions s ON p.subscription_id = s.id
+  JOIN subscription_plans sp ON s.plan_id = sp.id
+  JOIN box_types bt ON sp.box_type_id = bt.id
+  WHERE p.status = 'succeeded'
+  GROUP BY bt.name, DATE_TRUNC('month', p.created_at)
+  ORDER BY month DESC, total_revenue DESC;
+
+Query 3: Find top-rated products with their vendor information
+─────────────────────────────────────────────────────────────────────────────
+
+  SELECT pr.id, pr.name, pr.category, pr.price,
+         v.company_name AS vendor,
+         AVG(r.rating) AS avg_rating,
+         COUNT(r.id) AS review_count
+  FROM products pr
+  LEFT JOIN vendors v ON pr.vendor_id = v.id
+  LEFT JOIN reviews r ON r.product_id = pr.id
+  GROUP BY pr.id, pr.name, pr.category, pr.price, v.company_name
+  HAVING COUNT(r.id) > 0
+  ORDER BY avg_rating DESC, review_count DESC
+  LIMIT 10;
+
+Query 4: Get delivery schedule with box status for a specific customer
+─────────────────────────────────────────────────────────────────────────────
+
+  SELECT ds.scheduled_date, ds.status AS schedule_status,
+         b.status AS box_status, b.tracking_number,
+         bt.name AS box_type
+  FROM delivery_schedules ds
+  JOIN subscriptions s ON ds.subscription_id = s.id
+  JOIN subscription_plans sp ON s.plan_id = sp.id
+  JOIN box_types bt ON sp.box_type_id = bt.id
+  LEFT JOIN boxes b ON b.subscription_id = s.id
+                    AND b.ship_date = ds.scheduled_date
+  WHERE s.customer_id = 1
+  ORDER BY ds.scheduled_date DESC;
+
+Query 5: List all vendors with their product count and approval status
+─────────────────────────────────────────────────────────────────────────────
+
+  SELECT v.id, v.company_name, v.contact_name, v.email,
+         v.category, v.status,
+         COUNT(p.id) AS product_count
+  FROM vendors v
+  LEFT JOIN products p ON p.vendor_id = v.id
+  GROUP BY v.id, v.company_name, v.contact_name, v.email,
+           v.category, v.status
+  ORDER BY product_count DESC;
+
+================================================================================
+7. SAMPLE MONGODB QUERIES (5 examples)
+================================================================================
+
+Query 1: Find all preferences for a specific customer
+─────────────────────────────────────────────────────────────────────────────
+
+  db.customerpreferences.findOne(
+    { customerId: 1 },
+    { preferences: 1, subscriptionPreferences: 1 }
+  )
+
+Query 2: Aggregate average collaborative score per box type
+─────────────────────────────────────────────────────────────────────────────
+
+  db.productattributes.aggregate([
+    { $group: {
+        _id: "$boxType",
+        avgScore: { $avg: "$collaborativeScore" },
+        productCount: { $sum: 1 }
+    }},
+    { $sort: { avgScore: -1 } }
+  ])
+
+Query 3: Find all products tagged as "vegan" and "cruelty-free" in beauty
+─────────────────────────────────────────────────────────────────────────────
+
+  db.productattributes.find({
+    boxType: "beauty",
+    tags: { $all: ["vegan", "skincare"] },
+    "attributes.crueltyFree": true
+  })
+
+Query 4: Get review statistics grouped by product with metadata
+─────────────────────────────────────────────────────────────────────────────
+
+  db.reviews.aggregate([
+    { $group: {
+        _id: "$productId",
+        averageRating: { $avg: "$rating" },
+        totalReviews: { $sum: 1 },
+        latestReview: { $max: "$createdAt" }
+    }},
+    { $sort: { averageRating: -1 } },
+    { $limit: 10 }
+  ])
+
+Query 5: Update customer preferences after quiz completion
+─────────────────────────────────────────────────────────────────────────────
+
+  db.customerpreferences.updateOne(
+    { customerId: 5 },
+    {
+      $set: {
+        lastQuizAt: new Date(),
+        "subscriptionPreferences.surpriseMode": false
+      },
+      $push: {
+        preferences: {
+          boxType: "snacks",
+          answers: { spice_level: "hot", dietary: "vegan" },
+          updatedAt: new Date()
+        }
+      }
+    },
+    { upsert: true }
+  )
+
+================================================================================
+8. FEATURES IMPLEMENTED
+================================================================================
+
+  1. User Registration and Login with session-based authentication and
+     role-based access control (customer, vendor, admin).
+  2. Interactive Quiz / Preference Profiler that collects category-specific
+     answers and stores them in MongoDB for flexible schema support.
+  3. AI-Powered Product Recommendations engine that matches customer
+     preferences (MongoDB) with product attributes to suggest personalized
+     subscription boxes.
+  4. Subscription Management with plan selection (box type + billing cycle),
+     pause/resume/cancel, address management, and gift subscriptions.
+  5. Vendor Portal with product catalog management, subscriber tracking,
+     company profile editing, and admin approval workflow.
+  6. Box Tracking & Delivery with shipment status tracking (upcoming/
+     shipped/delivered/rated), tracking numbers, and delivery schedules.
+  7. Customer Reviews & Ratings system stored in MongoDB with flexible
+     metadata (pros/cons, images) and integrated with product analytics.
+  8. Billing & Payments dashboard showing payment history, saved payment
+     methods, and billing information management.
+  9. Real-Time Analytics Dashboard with revenue charts, subscription metrics,
+     product performance, and review statistics across both databases.
+  10. Admin Dashboard for vendor approval, platform-wide analytics, and
+      subscriber management.
+
+================================================================================
+9. CHALLENGES FACED
+================================================================================
+
+  Challenge                             How We Solved It
+  ───────────────────────────────────── ──────────────────────────────────────
+  Keeping PostgreSQL and MongoDB IDs    Used integer-based IDs (customer_id,
+  synchronized across two databases     product_id) as the linking key in
+                                        MongoDB documents, and initialized
+                                        MongoDB preference docs during user
+                                        registration to ensure sync.
+
+  Designing flexible quiz schemas       Stored quiz answers as JSONB in
+  that differ per box type (beauty      PostgreSQL for basic storage and as
+  vs. snacks vs. books)                 Schema.Types.Mixed in MongoDB for
+                                        full flexibility per box type.
+
+  BCNF normalization of subscription    Decomposed into separate box_types,
+  plans without over-engineering        billing_cycles, and subscription_plans
+                                        lookup tables to eliminate all
+                                        transitive dependencies.
+
+  Graceful fallback when MongoDB is     Implemented connection error handling
+  unavailable                           that logs warnings and returns mock
+                                        data so the app continues with
+                                        PostgreSQL-only functionality.
+
+  Role-based route protection across    Built ProtectedRoute, CustomerRoute,
+  three user roles in React SPA         VendorRoute, and AdminRoute wrapper
+                                        components with redirect logic based
+                                        on user.role from session.
+
+================================================================================
+10. TESTING SUMMARY
+================================================================================
+
+  Test Type                 Result
+  ───────────────────────── ──────
+  SQL queries               Pass
+  MongoDB queries            Pass
+  API endpoints              Pass
+  Frontend functionality     Pass
+
+================================================================================
+11. SCREENSHOTS / OUTPUTS
+================================================================================
+
+(Attach screenshots as required)
+
+  1. Database schema view – ER diagram of all 17 PostgreSQL tables
+  2. Sample SQL query output – Active subscriptions with customer details
+  3. Sample MongoDB query output – Customer preferences document
+  4. Customer Dashboard – Subscription overview, upcoming boxes, quick stats
+  5. Vendor Dashboard – Product management, subscriber list, analytics
+  6. Quiz / Preference Profiler – Category-specific questions UI
+  7. Recommendations Page – AI-matched product suggestions
+  8. Admin Panel – Vendor approvals and platform analytics
+  9. Billing Page – Payment history and saved methods
+
+================================================================================
+12. FUTURE IMPROVEMENTS
+================================================================================
+
+  1. Integrate a real payment gateway (Razorpay/Stripe) to replace the
+     simulated payment flow with live transaction processing.
+  2. Add a machine-learning-based collaborative filtering recommendation
+     engine that improves suggestions using historical review data and
+     collaborative scores stored in MongoDB.
+  3. Implement real-time notifications using WebSockets for box shipment
+     updates, vendor approval status changes, and delivery alerts.
+
+================================================================================
+13. CONCLUSION
+================================================================================
+
+This project demonstrates the practical application of polyglot persistence
+in a real-world subscription box platform. By combining PostgreSQL for
+ACID-compliant transactional data (users, subscriptions, payments) with
+MongoDB for flexible, schema-less data (preferences, product attributes,
+reviews), we achieved a system that is both reliable and adaptable to diverse
+product categories.
+
+Key learnings include: BCNF normalization techniques for relational schema
+design, Mongoose schema modeling for semi-structured data, cross-database
+synchronization strategies using shared integer keys, and building a
+full-stack TypeScript application with role-based access control. The project
+successfully handles all core subscription lifecycle operations — from user
+registration and quiz-based profiling to personalized box delivery and
+customer feedback collection.
+
+================================================================================
+14. REFERENCES
+================================================================================
+
+  1. MongoDB Documentation – https://docs.mongodb.com
+  2. PostgreSQL Documentation – https://www.postgresql.org/docs
+  3. Drizzle ORM Documentation – https://orm.drizzle.team
+  4. Mongoose Documentation – https://mongoosejs.com/docs
+  5. React Documentation – https://react.dev
+  6. Vite Documentation – https://vitejs.dev
+  7. Supabase Documentation – https://supabase.com/docs
+  8. Express.js Documentation – https://expressjs.com
+  9. TanStack React Query – https://tanstack.com/query
+  10. shadcn/ui Component Library – https://ui.shadcn.com
+
+================================================================================
+APPENDIX: INSTALLATION STEPS
+================================================================================
+
+  # Step 1: Clone or download project
+  git clone <repository-url>
+  cd Curated-Box-AI-2
+
+  # Step 2: Install dependencies (requires pnpm)
+  npm install -g pnpm
+  pnpm install
+
+  # Step 3: Configure environment variables
+  cp artifacts/api-server/.env.example artifacts/api-server/.env
+  # Edit .env with your PostgreSQL and MongoDB connection strings:
+  #   DATABASE_URL=postgresql://user:password@host:5432/dbname
+  #   MONGODB_URI=mongodb+srv://user:password@cluster/personabox
+  #   SESSION_SECRET=<your-secret>
+
+  # Step 4: Run database migrations / seed PostgreSQL
+  pnpm --filter @workspace/db run seed
+
+  # Step 5: Seed MongoDB collections
+  pnpm --filter @workspace/api-server run seed-mongo
+
+  # Step 6: Start the application (API server + frontend dev server)
+  pnpm --filter @workspace/api-server run dev
+  pnpm --filter @workspace/subbox run dev
+
+================================================================================
+CHECKLIST BEFORE SUBMISSION
+================================================================================
+
+  [x] All sections filled
+  [x] SQL queries work
+  [x] MongoDB queries work
+  [ ] Screenshots attached (if required)
+  [ ] Name and roll number written
+  [x] Spell check done
+
+================================================================================
