@@ -36,7 +36,13 @@ async function apiFetch(path: string, options?: RequestInit) {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
-  const data = await res.json();
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`API Error (${res.status}): ${text || "Empty response"}`);
+  }
   if (!res.ok) throw new Error(data.error || "Request failed");
   return data;
 }
