@@ -147,8 +147,8 @@ export default function Login() {
                         try {
                           const user = await login(email, "demo1234");
                           navigate(user.role === "admin" ? "/vendor" : user.role === "vendor" ? "/vendor-dashboard" : "/");
-                        } catch {
-                          toast({ title: "Demo login failed", description: "Run the demo seed script first", variant: "destructive" });
+                        } catch (err: any) {
+                          toast({ title: "Demo login failed", description: err instanceof Error ? err.message : String(err), variant: "destructive" });
                         } finally { setLoading(false); }
                       }}
                     >
