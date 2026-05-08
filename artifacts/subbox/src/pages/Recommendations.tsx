@@ -40,7 +40,7 @@ function ProductCard({ name, description, category, boxType, price, avgRating, r
             <span className="text-xs font-medium">{avgRating > 0 ? avgRating.toFixed(1) : "New"}</span>
             {reviewCount > 0 && <span className="text-xs text-muted-foreground">({reviewCount})</span>}
           </div>
-          <span className="text-sm font-bold">${price.toFixed(2)}</span>
+          <span className="text-sm font-bold">₹{price.toFixed(2)}</span>
         </div>
         {reason && (
           <p className="text-xs text-primary bg-primary/8 rounded-md px-2 py-1 flex items-center gap-1">

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, vendorsTable, productsTable } from "@workspace/db";
-import { eq, count } from "drizzle-orm";
+import { eq, count, sql } from "drizzle-orm";
 import { ListVendorsQueryParams, SubmitVendorBody, UpdateVendorBody } from "@workspace/api-zod";
 
 const router = Router();
@@ -55,3 +55,27 @@ router.patch("/vendors/:vendorId", async (req, res) => {
 });
 
 export default router;
+
+// DELETE /vendors/:vendorId
+router.delete("/vendors/:vendorId", async (req, res) => {
+  const id = Number(req.params.vendorId);
+  try {
+    // 1. Delete associated products
+    await db.delete(productsTable).where(eq(productsTable.vendorId, id));
+    
+    // 2. Clear vendorId from users
+    await db.execute(sql`UPDATE users SET vendor_id = NULL WHERE vendor_id = ${id}`);
+    
+    // 3. Delete the vendor
+    const [v] = await db.delete(vendorsTable).where(eq(vendorsTable.id, id)).returning();
+    
+    if (!v) {
+      res.status(404).json({ error: "Vendor not found" });
+      return;
+    }
+    
+    res.json({ success: true, message: "Vendor and associated products removed" });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || "Failed to remove vendor" });
+  }
+});

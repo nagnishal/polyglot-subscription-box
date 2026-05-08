@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Store, Plus, CheckCircle, Clock, XCircle } from "lucide-react";
+import { Store, Plus, CheckCircle, Clock, XCircle, Trash2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 
@@ -22,12 +22,12 @@ const STATUS_META: Record<string, { icon: React.ElementType; variant: "default" 
   rejected: { icon: XCircle, variant: "destructive" },
 };
 
-export default function Vendor() {
+export default function Vendor({ defaultStatus = "all" }: { defaultStatus?: string }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [showDialog, setShowDialog] = useState(false);
   const [form, setForm] = useState({ companyName: "", contactName: "", email: "", website: "", category: "beauty", description: "" });
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>(defaultStatus);
 
   const vendors = useListVendors(
     statusFilter !== "all" ? { status: statusFilter as "pending" | "approved" | "rejected" } : {},
@@ -52,6 +52,19 @@ export default function Vendor() {
     await updateVendor.mutateAsync({ vendorId, data: { status: status as "pending" | "approved" | "rejected" } });
     await qc.invalidateQueries({ queryKey: getListVendorsQueryKey({}) });
     toast({ title: `Vendor ${status}`, description: "Status updated." });
+  };
+
+  const handleDeleteVendor = async (vendorId: number) => {
+    if (!confirm("Are you sure you want to remove this vendor and all their products?")) return;
+    try {
+      const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
+      const res = await fetch(`${BASE}/api/vendors/${vendorId}`, { method: "DELETE", credentials: "include" });
+      if (!res.ok) throw new Error("Failed to delete");
+      await qc.invalidateQueries({ queryKey: getListVendorsQueryKey({}) });
+      toast({ title: "Vendor removed", description: "The vendor and their products have been deleted." });
+    } catch (e) {
+      toast({ title: "Error", description: "Could not remove vendor", variant: "destructive" });
+    }
   };
 
   const approvedCount = vendors.data?.vendors.filter(v => v.status === "approved").length ?? 0;
@@ -136,16 +149,21 @@ export default function Vendor() {
                       <p className="text-sm text-muted-foreground line-clamp-2">{vendor.description}</p>
                       <div className="flex items-center justify-between">
                         <p className="text-xs text-muted-foreground">{vendor.productCount} products · Applied {new Date(vendor.createdAt).toLocaleDateString()}</p>
-                        {vendor.status === "pending" && (
-                          <div className="flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => handleStatusChange(vendor.id, "rejected")} data-testid={`button-reject-${vendor.id}`}>
-                              Reject
-                            </Button>
-                            <Button size="sm" onClick={() => handleStatusChange(vendor.id, "approved")} data-testid={`button-approve-${vendor.id}`}>
-                              Approve
-                            </Button>
-                          </div>
-                        )}
+                        <div className="flex items-center gap-2">
+                          <Button size="sm" variant="ghost" onClick={() => handleDeleteVendor(vendor.id)} className="text-destructive hover:bg-destructive/10">
+                            <Trash2 size={16} />
+                          </Button>
+                          {vendor.status === "pending" && (
+                            <div className="flex gap-2">
+                              <Button size="sm" variant="outline" onClick={() => handleStatusChange(vendor.id, "rejected")} data-testid={`button-reject-${vendor.id}`}>
+                                Reject
+                              </Button>
+                              <Button size="sm" onClick={() => handleStatusChange(vendor.id, "approved")} data-testid={`button-approve-${vendor.id}`}>
+                                Approve
+                              </Button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </CardContent>
                   </Card>

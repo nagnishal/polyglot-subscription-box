@@ -13,6 +13,16 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { TrendingDown, TrendingUp, AlertTriangle, Users, CreditCard, Package, Star } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useQuery } from "@tanstack/react-query";
+
+function apiFetch(path: string) {
+  const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
+  return fetch(`${BASE}/api${path}`, { credentials: "include" }).then((res) => {
+    if (!res.ok) throw new Error("Failed to fetch");
+    return res.json();
+  });
+}
 
 const COLORS = ["hsl(270,55%,50%)", "hsl(36,85%,60%)", "hsl(180,50%,45%)", "hsl(330,60%,55%)", "hsl(120,40%,45%)"];
 
@@ -28,7 +38,7 @@ function MetricCard({ label, value, icon: Icon, sub, trend }: {
           </div>
           {trend && (
             trend === "up" ? <TrendingUp size={14} className="text-green-500" /> :
-            trend === "down" ? <TrendingDown size={14} className="text-red-500" /> : null
+              trend === "down" ? <TrendingDown size={14} className="text-red-500" /> : null
           )}
         </div>
         <p className="text-2xl font-bold">{value}</p>
@@ -40,10 +50,69 @@ function MetricCard({ label, value, icon: Icon, sub, trend }: {
 }
 
 export default function Analytics() {
-  const dashboard = useGetAnalyticsDashboard({ query: { queryKey: getGetAnalyticsDashboardQueryKey() } });
-  const forecast = useGetInventoryForecast({}, { query: { queryKey: getGetInventoryForecastQueryKey({}) } });
-  const churn = useGetChurnAnalytics({ query: { queryKey: getGetChurnAnalyticsQueryKey() } });
-  const boxRatings = useGetBoxRatings({ query: { queryKey: getGetBoxRatingsQueryKey() } });
+  const { user } = useAuth();
+  const isVendor = user?.role === "vendor";
+
+  const dashboard = useGetAnalyticsDashboard({ query: { queryKey: getGetAnalyticsDashboardQueryKey(), enabled: !isVendor } });
+  const forecast = useGetInventoryForecast({}, { query: { queryKey: getGetInventoryForecastQueryKey({}), enabled: !isVendor } });
+  const churn = useGetChurnAnalytics({ query: { queryKey: getGetChurnAnalyticsQueryKey(), enabled: !isVendor } });
+  const boxRatings = useGetBoxRatings({ query: { queryKey: getGetBoxRatingsQueryKey(), enabled: !isVendor } });
+
+  const { data: vendorData, isLoading: isLoadingVendor } = useQuery({
+    queryKey: ["/analytics/vendor", user?.vendorId],
+    queryFn: () => apiFetch(`/analytics/vendor/${user?.vendorId}`),
+    enabled: isVendor && !!user?.vendorId,
+  });
+
+  if (isVendor) {
+    return (
+      <div className="page-enter space-y-8">
+        <div>
+          <h1 className="text-3xl font-serif font-bold">My Analytics</h1>
+          <p className="text-muted-foreground mt-1">Track your product revenue share and subscriber growth.</p>
+        </div>
+        <div className="grid lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-serif flex items-center gap-2"><CreditCard size={18} className="text-primary"/> Monthly Revenue Share (6 months)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoadingVendor ? <Skeleton className="h-48" /> : (
+                <ResponsiveContainer width="100%" height={250}>
+                  <LineChart data={vendorData?.monthlyRevenueChart ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <Tooltip formatter={(v: number) => [`₹${v.toFixed(0)}`, "Revenue"]} />
+                    <Line type="monotone" dataKey="revenue" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ fill: "hsl(var(--primary))", r: 4 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-serif flex items-center gap-2"><Users size={18} className="text-accent"/> Subscribers Receiving Your Products</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoadingVendor ? <Skeleton className="h-48" /> : (
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={vendorData?.subscriptionMembersChart ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <Tooltip formatter={(v: number) => [v, "Subscribers"]} />
+                    <Bar dataKey="members" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   const d = dashboard.data;
 
@@ -253,23 +322,23 @@ export default function Analytics() {
             <CardHeader><CardTitle className="text-base font-serif">Box Ratings Over Time</CardTitle></CardHeader>
             <CardContent>
               {boxRatings.isLoading ? <Skeleton className="h-48" /> :
-               !boxRatings.data || boxRatings.data.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground">
-                  <Star size={36} className="mx-auto mb-3 opacity-30" />
-                  <p className="text-sm">Rating data will appear once subscribers review their boxes.</p>
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={boxRatings.data}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <YAxis domain={[0, 5]} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <Tooltip />
-                    <Legend />
-                    <Line type="monotone" dataKey="avgRating" stroke="hsl(var(--primary))" strokeWidth={2} name="Avg Rating" />
-                  </LineChart>
-                </ResponsiveContainer>
-              )}
+                !boxRatings.data || boxRatings.data.length === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <Star size={36} className="mx-auto mb-3 opacity-30" />
+                    <p className="text-sm">Rating data will appear once subscribers review their boxes.</p>
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <LineChart data={boxRatings.data}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                      <YAxis domain={[0, 5]} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                      <Tooltip />
+                      <Legend />
+                      <Line type="monotone" dataKey="avgRating" stroke="hsl(var(--primary))" strokeWidth={2} name="Avg Rating" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
             </CardContent>
           </Card>
         </TabsContent>

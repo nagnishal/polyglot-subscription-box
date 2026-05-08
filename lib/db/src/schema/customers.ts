@@ -7,6 +7,11 @@ export const customersTable = pgTable("customers", {
   email: text("email").notNull().unique(),
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
+  phone: text("phone"),
+  address: text("address"),
+  pincode: text("pincode"),
+  nearby: text("nearby"),
+  state: text("state"),
   avatarUrl: text("avatar_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -23,7 +28,8 @@ export const addressesTable = pgTable("addresses", {
   city: text("city").notNull(),
   state: text("state").notNull(),
   zip: text("zip").notNull(),
-  country: text("country").notNull().default("US"),
+  nearby: text("nearby"),
+  country: text("country").notNull().default("IN"),
   isDefault: boolean("is_default").notNull().default(false),
 });
 

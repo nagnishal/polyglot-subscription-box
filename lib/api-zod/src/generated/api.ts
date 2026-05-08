@@ -72,6 +72,11 @@ export const UpdateCustomerBody = zod.object({
   email: zod.string().optional(),
   firstName: zod.string().optional(),
   lastName: zod.string().optional(),
+  phone: zod.string().optional(),
+  address: zod.string().optional(),
+  pincode: zod.string().optional(),
+  nearby: zod.string().optional(),
+  state: zod.string().optional(),
   avatarUrl: zod.string().optional(),
 });
 
@@ -713,6 +718,11 @@ export const UpdateVendorBody = zod.object({
   companyName: zod.string().optional(),
   contactName: zod.string().optional(),
   email: zod.string().optional(),
+  phone: zod.string().optional(),
+  address: zod.string().optional(),
+  pincode: zod.string().optional(),
+  nearby: zod.string().optional(),
+  state: zod.string().optional(),
   website: zod.string().optional(),
   category: zod.string().optional(),
   description: zod.string().optional(),

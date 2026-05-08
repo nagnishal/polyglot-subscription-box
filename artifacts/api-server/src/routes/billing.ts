@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, paymentsTable } from "@workspace/db";
+import { db, paymentsTable, billingInformationTable } from "@workspace/db";
 import { eq, count } from "drizzle-orm";
 import { ListPaymentsQueryParams } from "@workspace/api-zod";
 
@@ -17,8 +17,21 @@ router.get("/customers/:customerId/payments", async (req, res) => {
     db.select({ count: count() }).from(paymentsTable).where(eq(paymentsTable.customerId, customerId)),
   ]);
 
+  const enriched = await Promise.all(rows.map(async (p) => {
+    const [billing] = p.billingInfoId
+      ? await db.select().from(billingInformationTable).where(eq(billingInformationTable.id, p.billingInfoId))
+      : [];
+    return {
+      ...p,
+      amount: Number(p.amount),
+      method: billing?.method ?? "card",
+      cardLastFour: billing?.cardLastFour ?? null,
+      createdAt: p.createdAt.toISOString(),
+    };
+  }));
+
   res.json({
-    payments: rows.map(p => ({ ...p, amount: Number(p.amount), createdAt: p.createdAt.toISOString() })),
+    payments: enriched,
     total: Number(total[0]?.count ?? 0),
   });
 });

@@ -73,7 +73,7 @@ export default function Dashboard() {
       ) : analytics.data ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard label="Active Subscriptions" value={analytics.data.activeSubscriptions} icon={Package} />
-          <StatCard label="Monthly Revenue" value={`$${analytics.data.monthlyRevenue.toFixed(0)}`} icon={CreditCard} />
+          <StatCard label="Monthly Revenue" value={`₹${analytics.data.monthlyRevenue.toFixed(0)}`} icon={CreditCard} />
           <StatCard label="Avg Box Rating" value={analytics.data.avgBoxRating > 0 ? analytics.data.avgBoxRating.toFixed(1) : "New"} icon={Star} />
           <StatCard label="Total Customers" value={analytics.data.totalCustomers} icon={Users} />
         </div>
@@ -101,7 +101,7 @@ export default function Dashboard() {
                 <div key={sub.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
                   <div>
                     <p className="font-medium capitalize text-sm">{sub.boxType} Box</p>
-                    <p className="text-xs text-muted-foreground">{sub.planName} — ${sub.price}/mo</p>
+                    <p className="text-xs text-muted-foreground">{sub.planName} — ₹{sub.price}/mo</p>
                   </div>
                   <Badge variant={sub.status === "active" ? "default" : "secondary"} className="text-xs capitalize">
                     {sub.status}

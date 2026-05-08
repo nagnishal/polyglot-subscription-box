@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { db, productsTable, vendorsTable, reviewsTable } from "@workspace/db";
-import { eq, ilike, or, sql, count, avg } from "drizzle-orm";
+import { db, productsTable, vendorsTable, boxProductsTable } from "@workspace/db";
+import { eq, ilike, or, count } from "drizzle-orm";
+import { Review } from "../lib/mongo-models";
 import { ListProductsQueryParams, CreateProductBody } from "@workspace/api-zod";
 
 const router = Router();
@@ -9,10 +10,10 @@ async function enrichProduct(p: typeof productsTable.$inferSelect) {
   const [vendor] = p.vendorId
     ? await db.select().from(vendorsTable).where(eq(vendorsTable.id, p.vendorId))
     : [null];
-  const stats = await db.select({
-    avgRating: avg(reviewsTable.rating),
-    count: count(),
-  }).from(reviewsTable).where(eq(reviewsTable.productId, p.id));
+  const stats = await Review.aggregate([
+    { $match: { productId: p.id } },
+    { $group: { _id: null, avgRating: { $avg: "$rating" }, count: { $sum: 1 } } }
+  ]);
 
   return {
     ...p,
@@ -60,4 +61,24 @@ router.get("/products/:productId", async (req, res) => {
   res.json(await enrichProduct(p));
 });
 
+// DELETE /products/:productId
+router.delete("/products/:productId", async (req, res) => {
+  const productId = Number(req.params.productId);
+  try {
+    // 1. Check if product is in any boxes (optional check, or just delete from box_products)
+    await db.delete(boxProductsTable).where(eq(boxProductsTable.productId, productId));
+    
+    // 2. Delete the product
+    const [p] = await db.delete(productsTable).where(eq(productsTable.id, productId)).returning();
+    
+    if (!p) {
+      res.status(404).json({ error: "Product not found" });
+      return;
+    }
+    
+    res.json({ success: true, message: "Product removed" });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || "Failed to remove product" });
+  }
+});
 export default router;

@@ -2,7 +2,7 @@ import { pgTable, serial, text, timestamp, integer, date } from "drizzle-orm/pg-
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { customersTable } from "./customers";
-import { plansTable } from "./subscriptions";
+import { subscriptionPlansTable } from "./subscriptions";
 
 export const giftSubscriptionsTable = pgTable("gift_subscriptions", {
   id: serial("id").primaryKey(),
@@ -10,7 +10,7 @@ export const giftSubscriptionsTable = pgTable("gift_subscriptions", {
   recipientEmail: text("recipient_email").notNull(),
   recipientName: text("recipient_name").notNull(),
   boxType: text("box_type").notNull(),
-  planId: integer("plan_id").notNull().references(() => plansTable.id),
+  planId: integer("plan_id").notNull().references(() => subscriptionPlansTable.id),
   months: integer("months").notNull(),
   message: text("message"),
   startDate: date("start_date").notNull(),

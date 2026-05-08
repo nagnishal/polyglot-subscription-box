@@ -39,7 +39,7 @@ export default function Billing() {
         <Card className="stagger-child">
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Total Spent</p>
-            <p className="text-2xl font-bold mt-1">${totalSpent.toFixed(2)}</p>
+            <p className="text-2xl font-bold mt-1">₹{totalSpent.toFixed(2)}</p>
           </CardContent>
         </Card>
         <Card className="stagger-child">
@@ -54,7 +54,7 @@ export default function Billing() {
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Monthly Total</p>
             <p className="text-2xl font-bold mt-1">
-              ${(subscriptions.data?.subscriptions.filter(s => s.status === "active").reduce((s, p) => s + p.price, 0) ?? 0).toFixed(2)}
+              ₹{(subscriptions.data?.subscriptions.filter(s => s.status === "active").reduce((s, p) => s + p.price, 0) ?? 0).toFixed(2)}
             </p>
           </CardContent>
         </Card>
@@ -80,7 +80,7 @@ export default function Billing() {
                         </p>
                       </div>
                     </div>
-                    <p className="font-bold">${sub.price.toFixed(2)}/mo</p>
+                    <p className="font-bold">₹{sub.price.toFixed(2)}/mo</p>
                   </div>
                 </CardContent>
               </Card>
@@ -119,7 +119,7 @@ export default function Billing() {
                     </div>
                     <div className="flex items-center gap-3">
                       <Badge variant={meta.variant} className="text-xs capitalize">{payment.status}</Badge>
-                      <p className="font-semibold">${payment.amount.toFixed(2)}</p>
+                      <p className="font-semibold">₹{payment.amount.toFixed(2)}</p>
                     </div>
                   </div>
                 );

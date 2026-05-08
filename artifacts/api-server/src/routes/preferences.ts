@@ -1,10 +1,12 @@
 import { Router } from "express";
-import { db, preferencesTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { CustomerPreference } from "../lib/mongo-models";
 import { UpsertPreferencesBody } from "@workspace/api-zod";
+import { isConnected } from "../lib/mongo";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
+// ─── Dynamic questionnaire definitions (vary by box type) ─────────────────
 const QUESTIONNAIRES: Record<string, { title: string; fields: unknown[] }> = {
   beauty: {
     title: "Beauty Box Preferences",
@@ -56,7 +58,7 @@ const QUESTIONNAIRES: Record<string, { title: string; fields: unknown[] }> = {
   },
 };
 
-// GET /questionnaire/:boxType
+// GET /questionnaire/:boxType — returns the dynamic question fields for a box type
 router.get("/questionnaire/:boxType", (req, res) => {
   const boxType = req.params.boxType;
   const q = QUESTIONNAIRES[boxType];
@@ -64,42 +66,88 @@ router.get("/questionnaire/:boxType", (req, res) => {
   res.json({ boxType, ...q });
 });
 
-// GET /customers/:id/preferences
+// GET /customers/:customerId/preferences — fetch from MongoDB
 router.get("/customers/:customerId/preferences", async (req, res) => {
   const customerId = Number(req.params.customerId);
   const boxType = req.query.boxType as string | undefined;
 
-  const conditions = [eq(preferencesTable.customerId, customerId)];
-  if (boxType) conditions.push(eq(preferencesTable.boxType, boxType));
+  const doc = await CustomerPreference.findOne({ customerId }).lean();
+  if (!doc) { res.status(404).json({ error: "No preferences found" }); return; }
 
-  const [pref] = await db.select().from(preferencesTable).where(and(...conditions));
-  if (!pref) { res.status(404).json({ error: "No preferences found" }); return; }
-
-  res.json({ ...pref, updatedAt: pref.updatedAt.toISOString() });
+  if (boxType) {
+    const pref = doc.preferences?.find((p: { boxType: string }) => p.boxType === boxType);
+    if (!pref) { res.status(404).json({ error: "No preferences for that box type" }); return; }
+    res.json({ customerId, ...pref });
+  } else {
+    res.json(doc);
+  }
 });
 
-// PUT /customers/:id/preferences
+// PUT /customers/:customerId/preferences — upsert answers in MongoDB
 router.put("/customers/:customerId/preferences", async (req, res) => {
   const customerId = Number(req.params.customerId);
   const body = UpsertPreferencesBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Invalid body" }); return; }
 
-  const existing = await db.select().from(preferencesTable)
-    .where(and(eq(preferencesTable.customerId, customerId), eq(preferencesTable.boxType, body.data.boxType)));
+  const { boxType, answers } = body.data;
 
-  let pref;
-  if (existing.length > 0) {
-    [pref] = await db.update(preferencesTable)
-      .set({ answers: body.data.answers, updatedAt: new Date() })
-      .where(and(eq(preferencesTable.customerId, customerId), eq(preferencesTable.boxType, body.data.boxType)))
-      .returning();
-  } else {
-    [pref] = await db.insert(preferencesTable)
-      .values({ customerId, boxType: body.data.boxType, answers: body.data.answers })
-      .returning();
+  // Upsert the customer preference document, updating just the matching boxType entry
+  if (!isConnected) {
+    logger.warn({ customerId, boxType }, "MongoDB disconnected, returning mock preference save response");
+    res.json({
+      customerId,
+      preferences: [{ boxType, answers, updatedAt: new Date() }],
+      lastQuizAt: new Date(),
+      _mock: true,
+    });
+    return;
   }
 
-  res.json({ ...pref, updatedAt: pref.updatedAt.toISOString() });
+  const doc = await CustomerPreference.findOneAndUpdate(
+    { customerId, "preferences.boxType": boxType },
+    {
+      $set: {
+        "preferences.$.answers": answers,
+        "preferences.$.updatedAt": new Date(),
+        lastQuizAt: new Date(),
+      },
+    },
+    { new: true },
+  );
+
+  if (!doc) {
+    // No existing boxType entry — push a new one
+    const updated = await CustomerPreference.findOneAndUpdate(
+      { customerId },
+      {
+        $push: { preferences: { boxType, answers, updatedAt: new Date() } },
+        $set: { lastQuizAt: new Date() },
+      },
+      { new: true, upsert: true },
+    );
+    res.json(updated);
+    return;
+  }
+
+  res.json(doc);
+});
+
+// GET /customers/:customerId/subscription-preferences — subscription meta preferences
+router.get("/customers/:customerId/subscription-preferences", async (req, res) => {
+  const customerId = Number(req.params.customerId);
+  const doc = await CustomerPreference.findOne({ customerId }).select("subscriptionPreferences").lean();
+  res.json(doc?.subscriptionPreferences ?? {});
+});
+
+// PUT /customers/:customerId/subscription-preferences
+router.put("/customers/:customerId/subscription-preferences", async (req, res) => {
+  const customerId = Number(req.params.customerId);
+  const updated = await CustomerPreference.findOneAndUpdate(
+    { customerId },
+    { $set: { subscriptionPreferences: req.body } },
+    { new: true, upsert: true },
+  );
+  res.json(updated?.subscriptionPreferences ?? {});
 });
 
 export default router;

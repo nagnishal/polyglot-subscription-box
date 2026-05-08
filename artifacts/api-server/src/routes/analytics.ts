@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { db, customersTable, subscriptionsTable, paymentsTable, boxesTable, productsTable, vendorsTable, reviewsTable } from "@workspace/db";
-import { eq, count, sum, avg, sql } from "drizzle-orm";
+import { db, customersTable, subscriptionsTable, paymentsTable, boxesTable, productsTable, vendorsTable } from "@workspace/db";
+import { eq, count, sum, sql } from "drizzle-orm";
+import { Review } from "../lib/mongo-models";
 
 const router = Router();
 
@@ -22,7 +23,7 @@ router.get("/analytics/dashboard", async (req, res) => {
       .where(sql`${paymentsTable.createdAt} >= date_trunc('month', now())`),
     db.select({ count: count() }).from(boxesTable)
       .where(sql`${boxesTable.shipDate} >= date_trunc('month', now())`),
-    db.select({ avg: avg(reviewsTable.rating) }).from(reviewsTable),
+    Review.aggregate([{ $group: { _id: null, avg: { $avg: "$rating" } } }]),
     db.select({ count: count() }).from(vendorsTable).where(eq(vendorsTable.status, "pending")),
     db.select({ count: count() }).from(subscriptionsTable).where(eq(subscriptionsTable.status, "cancelled")),
     db.select({ count: count() }).from(subscriptionsTable),
@@ -157,25 +158,82 @@ router.get("/analytics/churn", async (req, res) => {
 
 // GET /analytics/box-ratings
 router.get("/analytics/box-ratings", async (req, res) => {
-  const result = await db.execute(sql`
-    SELECT
-      to_char(date_trunc('month', r.created_at), 'Mon YYYY') as month,
-      b.box_type,
-      ROUND(AVG(r.rating)::numeric, 1) as avg_rating,
-      COUNT(*) as count
-    FROM reviews r
-    JOIN boxes b ON r.box_id = b.id
-    WHERE r.created_at >= now() - interval '6 months'
-    GROUP BY date_trunc('month', r.created_at), b.box_type
-    ORDER BY date_trunc('month', r.created_at)
+  // We need to join MongoDB reviews with PostgreSQL boxes
+  // Since we can't do a cross-DB join easily, we fetch reviews and then enhance
+  
+  const reviews = await Review.find({
+    createdAt: { $gte: new Date(Date.now() - 180 * 24 * 60 * 60 * 1000) }
+  });
+
+  const boxIds = [...new Set(reviews.map(r => r.boxId))];
+  const boxes = await db.select().from(boxesTable).where(sql`id IN (${sql.join(boxIds, sql`, `)})`);
+  const boxMap = new Map(boxes.map(b => [b.id, b]));
+
+  const stats = reviews.reduce((acc: any, r) => {
+    const box = boxMap.get(r.boxId);
+    if (!box) return acc;
+    const month = r.createdAt.toLocaleString('en-US', { month: 'short', year: 'numeric' });
+    const key = `${month}-${box.boxType}`;
+    if (!acc[key]) acc[key] = { month, boxType: box.boxType, sum: 0, count: 0 };
+    acc[key].sum += r.rating;
+    acc[key].count += 1;
+    return acc;
+  }, {});
+
+  const result = Object.values(stats).map((s: any) => ({
+    month: s.month,
+    boxType: s.boxType,
+    avgRating: Math.round((s.sum / s.count) * 10) / 10,
+    count: s.count,
+  }));
+
+  res.json(result);
+});
+
+
+// GET /analytics/vendor/:vendorId
+router.get("/analytics/vendor/:vendorId", async (req, res) => {
+  const vendorId = Number(req.params.vendorId);
+  if (!vendorId) {
+    res.status(400).json({ error: "Invalid vendor ID" });
+    return;
+  }
+  
+  const monthlyRevenueChart = await db.execute(sql`
+    SELECT to_char(date_trunc('month', b.created_at), 'Mon YYYY') as month,
+           SUM(p.price) as revenue
+    FROM box_products bp
+    JOIN boxes b ON bp.box_id = b.id
+    JOIN products p ON bp.product_id = p.id
+    WHERE p.vendor_id = ${vendorId}
+    AND b.created_at >= now() - interval '6 months'
+    GROUP BY date_trunc('month', b.created_at)
+    ORDER BY date_trunc('month', b.created_at)
   `);
 
-  res.json((result.rows ?? []).map((r: Record<string, unknown>) => ({
-    month: r.month as string,
-    boxType: r.box_type as string,
-    avgRating: Number(r.avg_rating ?? 0),
-    count: Number(r.count ?? 0),
-  })));
+  const subscriptionsChart = await db.execute(sql`
+    SELECT to_char(date_trunc('month', s.start_date), 'Mon YYYY') as month,
+           COUNT(DISTINCT s.customer_id) as members
+    FROM subscriptions s
+    JOIN boxes b ON b.subscription_id = s.id
+    JOIN box_products bp ON bp.box_id = b.id
+    JOIN products p ON bp.product_id = p.id
+    WHERE p.vendor_id = ${vendorId}
+    AND s.start_date >= now() - interval '6 months'
+    GROUP BY date_trunc('month', s.start_date)
+    ORDER BY date_trunc('month', s.start_date)
+  `);
+
+  res.json({
+    monthlyRevenueChart: (monthlyRevenueChart.rows ?? []).map((r: Record<string, unknown>) => ({
+      month: r.month as string,
+      revenue: Number(r.revenue ?? 0),
+    })),
+    subscriptionMembersChart: (subscriptionsChart.rows ?? []).map((r: Record<string, unknown>) => ({
+      month: r.month as string,
+      members: Number(r.members ?? 0),
+    })),
+  });
 });
 
 export default router;

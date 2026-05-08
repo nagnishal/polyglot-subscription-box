@@ -3,7 +3,7 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 export interface AuthUser {
   id: number;
   email: string;
-  role: "customer" | "vendor";
+  role: "customer" | "vendor" | "admin";
   firstName: string;
   lastName: string;
   customerId: number | null;
@@ -18,13 +18,14 @@ interface AuthContextValue {
   logout: () => Promise<void>;
 }
 
-interface RegisterData {
+export interface RegisterData {
   email: string;
   password: string;
-  role: "customer" | "vendor";
+  role: "customer" | "vendor" | "admin";
   firstName: string;
   lastName: string;
   companyName?: string;
+  securityKey?: string;
 }
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";

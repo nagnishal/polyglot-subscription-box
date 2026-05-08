@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, subscriptionsTable, plansTable } from "@workspace/db";
+import { db, subscriptionsTable, subscriptionPlansTable, boxTypesTable, billingCyclesTable, deliverySchedulesTable } from "@workspace/db";
 import { eq, and, sql, count } from "drizzle-orm";
 import {
   ListSubscriptionsQueryParams,
@@ -11,18 +11,26 @@ import {
 const router = Router();
 
 async function enrichSub(sub: typeof subscriptionsTable.$inferSelect) {
-  const [plan] = await db.select().from(plansTable).where(eq(plansTable.id, sub.planId));
+  const [plan] = await db.select().from(subscriptionPlansTable).where(eq(subscriptionPlansTable.id, sub.planId));
+  const [boxTypeObj] = plan ? await db.select().from(boxTypesTable).where(eq(boxTypesTable.id, plan.boxTypeId)) : [];
+  const [billingCycleObj] = plan ? await db.select().from(billingCyclesTable).where(eq(billingCyclesTable.id, plan.billingCycleId)) : [];
+  
+  const [nextDelivery] = await db.select()
+    .from(deliverySchedulesTable)
+    .where(and(eq(deliverySchedulesTable.subscriptionId, sub.id), eq(deliverySchedulesTable.status, "scheduled")))
+    .limit(1);
+
   return {
     id: sub.id,
     customerId: sub.customerId,
-    boxType: plan?.boxType ?? "",
+    boxType: boxTypeObj?.name ?? "",
     planId: sub.planId,
-    planName: plan?.name ?? "",
-    billingCycle: plan?.billingCycle ?? "monthly",
+    planName: `${boxTypeObj?.name || ''} Box`,
+    billingCycle: billingCycleObj?.name ?? "monthly",
     status: sub.status,
     price: Number(plan?.price ?? 0),
-    nextBillingDate: sub.nextBillingDate ?? null,
-    nextShipDate: sub.nextShipDate ?? null,
+    nextBillingDate: nextDelivery?.scheduledDate ?? null,
+    nextShipDate: nextDelivery?.scheduledDate ?? null,
     pauseUntil: sub.pauseUntil ?? null,
     startDate: sub.startDate,
     cancelledAt: sub.cancelledAt ? sub.cancelledAt.toISOString() : null,
@@ -63,11 +71,15 @@ router.post("/subscriptions", async (req, res) => {
     customerId: body.data.customerId,
     planId: body.data.planId,
     addressId: body.data.addressId,
-    startDate,
-    nextBillingDate: startDate,
-    nextShipDate: startDate,
+    startDate: startDate,
     status: "active",
   }).returning();
+
+  await db.insert(deliverySchedulesTable).values({
+    subscriptionId: sub.id,
+    scheduledDate: startDate,
+    status: "scheduled"
+  });
 
   res.status(201).json(await enrichSub(sub));
 });
@@ -121,17 +133,21 @@ router.post("/subscriptions/:subscriptionId/skip", async (req, res) => {
   const [sub] = await db.select().from(subscriptionsTable).where(eq(subscriptionsTable.id, id));
   if (!sub) { res.status(404).json({ error: "Not found" }); return; }
 
-  // Push next billing/ship date by 1 month
-  const next = sub.nextBillingDate
-    ? new Date(sub.nextBillingDate)
+  // Push next delivery date by 1 month
+  const [sched] = await db.select().from(deliverySchedulesTable).where(and(eq(deliverySchedulesTable.subscriptionId, id), eq(deliverySchedulesTable.status, "scheduled"))).limit(1);
+  const next = sched?.scheduledDate
+    ? new Date(sched.scheduledDate)
     : new Date();
   next.setMonth(next.getMonth() + 1);
   const nextStr = next.toISOString().split("T")[0];
 
-  const [updated] = await db.update(subscriptionsTable)
-    .set({ nextBillingDate: nextStr, nextShipDate: nextStr })
-    .where(eq(subscriptionsTable.id, id))
-    .returning();
+  if (sched) {
+    await db.update(deliverySchedulesTable).set({ scheduledDate: nextStr }).where(eq(deliverySchedulesTable.id, sched.id));
+  } else {
+    await db.insert(deliverySchedulesTable).values({ subscriptionId: id, scheduledDate: nextStr, status: "scheduled" });
+  }
+
+  const [updated] = await db.select().from(subscriptionsTable).where(eq(subscriptionsTable.id, id));
 
   res.json(await enrichSub(updated));
 });

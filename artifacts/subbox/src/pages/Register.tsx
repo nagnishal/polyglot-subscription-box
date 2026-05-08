@@ -5,10 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Mail, Lock, Eye, EyeOff, Package, User, Building2, ShoppingBag, Store } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, Package, User, Building2, ShoppingBag, Store, Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-type Role = "customer" | "vendor";
+type Role = "customer" | "vendor" | "admin";
 
 export default function Register() {
   const [, navigate] = useLocation();
@@ -23,6 +23,7 @@ export default function Register() {
     email: "",
     password: "",
     companyName: "",
+    securityKey: "",
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -32,7 +33,7 @@ export default function Register() {
     try {
       const user = await register({ ...form, role });
       toast({ title: "Account created!", description: `Welcome to PersonaBox, ${form.firstName}!` });
-      navigate(user.role === "vendor" ? "/vendor" : "/");
+      navigate(user.role === "admin" ? "/vendor" : user.role === "vendor" ? "/vendor-dashboard" : "/");
     } catch (err: unknown) {
       toast({
         title: "Registration failed",
@@ -62,57 +63,40 @@ export default function Register() {
           </CardHeader>
           <CardContent>
             {/* Role selector */}
-            <div className="grid grid-cols-2 gap-3 mb-6">
-              <button
-                type="button"
-                onClick={() => setRole("customer")}
-                className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                  role === "customer"
-                    ? "border-primary bg-primary/8 text-primary"
-                    : "border-border hover:border-primary/40"
-                }`}
-                data-testid="role-customer"
-              >
-                <ShoppingBag size={26} />
-                <span className="font-semibold text-sm">Customer</span>
-                <span className="text-xs text-muted-foreground text-center leading-tight">
-                  Subscribe & discover curated boxes
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole("vendor")}
-                className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                  role === "vendor"
-                    ? "border-primary bg-primary/8 text-primary"
-                    : "border-border hover:border-primary/40"
-                }`}
-                data-testid="role-vendor"
-              >
-                <Store size={26} />
-                <span className="font-semibold text-sm">Vendor</span>
-                <span className="text-xs text-muted-foreground text-center leading-tight">
-                  Partner & sell in boxes
-                </span>
-              </button>
+            <div className="grid grid-cols-3 gap-2 mb-6">
+              {[
+                { id: "customer" as const, label: "Customer", icon: User },
+                { id: "vendor" as const, label: "Vendor", icon: Store },
+                { id: "admin" as const, label: "Admin", icon: Shield },
+              ].map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setRole(r.id)}
+                  className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all ${role === r.id
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border hover:border-primary/40"
+                    }`}
+                  data-testid={`role-${r.id}`}
+                >
+                  <r.icon size={20} />
+                  <span className="font-semibold text-xs">{r.label}</span>
+                </button>
+              ))}
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="firstName">First name</Label>
-                  <div className="relative">
-                    <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="firstName"
-                      placeholder="Alex"
-                      value={form.firstName}
-                      onChange={e => setForm(f => ({ ...f, firstName: e.target.value }))}
-                      className="pl-8"
-                      required
-                      data-testid="input-first-name"
-                    />
-                  </div>
+                  <Input
+                    id="firstName"
+                    placeholder="Alex"
+                    value={form.firstName}
+                    onChange={e => setForm(f => ({ ...f, firstName: e.target.value }))}
+                    required
+                    data-testid="input-first-name"
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="lastName">Last name</Label>
@@ -185,6 +169,25 @@ export default function Register() {
                   </button>
                 </div>
               </div>
+
+              {role === "admin" && (
+                <div className="space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <Label htmlFor="securityKey">Admin Security Key</Label>
+                  <div className="relative">
+                    <Shield size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="securityKey"
+                      type="password"
+                      placeholder="Enter security key"
+                      value={form.securityKey}
+                      onChange={e => setForm(f => ({ ...f, securityKey: e.target.value }))}
+                      className="pl-8 border-primary/50 focus-visible:ring-primary"
+                      required
+                      data-testid="input-security-key"
+                    />
+                  </div>
+                </div>
+              )}
 
               <Button
                 type="submit"

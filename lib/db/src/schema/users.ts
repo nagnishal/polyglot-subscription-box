@@ -6,7 +6,7 @@ export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  role: text("role").$type<"customer" | "vendor">().notNull(),
+  role: text("role").$type<"customer" | "vendor" | "admin">().notNull(),
   customerId: integer("customer_id").references(() => customersTable.id),
   vendorId: integer("vendor_id").references(() => vendorsTable.id),
   firstName: text("first_name").notNull().default(""),
