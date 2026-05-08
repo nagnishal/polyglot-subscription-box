@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/artifacts/subbox/dist/public/$1"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/artifacts/subbox/dist/public/index.html",
+      "permanent": false
+    }
+  ]
+}
