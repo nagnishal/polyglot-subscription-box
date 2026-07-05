@@ -22,14 +22,14 @@ graph TD
     Server <-->|Drizzle ORM| Postgres[(PostgreSQL DB)]
     Server <-->|Mongoose| Mongo[(MongoDB)]
     
-    subgraph Postgres Schema (ACID Transactional)
+    subgraph pg_schema ["Postgres Schema (ACID Transactional)"]
         users[Users Table]
         customers[Customers Table]
         subscriptions[Subscriptions Table]
         payments[Payments Table]
     end
     
-    subgraph MongoDB Collections (Flexible Meta)
+    subgraph mongo_collections ["MongoDB Collections (Flexible Meta)"]
         preferences[Customer Preferences]
         attributes[Product Attributes]
     end
