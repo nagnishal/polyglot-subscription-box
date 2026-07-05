@@ -1,102 +1,105 @@
-# PersonaBox — Subscription Box Platform
+# 📦 Polyglot Subscription Box Platform (PersonaBox)
 
-## Overview
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)](https://www.typescriptlang.org)
+[![React](https://img.shields.io/badge/React-19.0-61dafb)](https://react.dev)
+[![Node.js](https://img.shields.io/badge/Node.js-24.0-green)](https://nodejs.org)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15%2B-blue)](https://www.postgresql.org)
+[![MongoDB](https://img.shields.io/badge/MongoDB-6.0-green)](https://www.mongodb.com)
+[![Drizzle ORM](https://img.shields.io/badge/ORM-Drizzle-yellow)](https://orm.drizzle.team)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Full-stack subscription box e-commerce platform with personalized recommendations, collaborative filtering, and a comprehensive management dashboard. Built as a pnpm workspace monorepo.
+An enterprise-grade, full-stack subscription box platform utilizing a polyglot database architecture to deliver highly personalized product recommendations. Built as a monorepo, the application demonstrates how a relational SQL database and a document NoSQL database can co-exist to solve structured transaction tracking and unstructured user profiling at scale.
 
-## Architecture
+The platform coordinates a multi-role ecosystem (customers and vendors) by enforcing rigorous schema validation and automated type safety across the entire stack. This architecture ensures transactional ACID compliance for subscriptions and billing while enabling highly flexible schema designs for dynamic quiz preferences and product metadata.
 
-```
-artifacts/subbox/          # React + Vite frontend (port 24988, previewPath: /)
-artifacts/api-server/      # Express 5 API server (port 8080, path: /api)
-lib/db/                    # Drizzle ORM schema + PostgreSQL migrations
-lib/api-client-react/      # Auto-generated React Query hooks (via Orval)
-lib/api-zod/               # Auto-generated Zod validators (via Orval)
-lib/api-spec/              # OpenAPI 3.0 spec (source of truth for codegen)
-```
+---
 
-## Stack
+## 🏗️ System Architecture & Data Flow
 
-- **Monorepo**: pnpm workspaces
-- **Node.js**: v24
-- **Frontend**: React 19, Vite 7, Wouter (routing), Tailwind v4, shadcn/ui
-- **API**: Express 5, TypeScript, esbuild bundle
-- **Auth**: express-session + connect-pg-simple + bcryptjs (session stored in PostgreSQL `session` table)
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod v4, generated from OpenAPI spec via Orval
-- **Charts**: Recharts
-- **Forms**: react-hook-form + Zod
-
-## Design System
-
-- **Palette**: Warm plum/violet primary (#8B5CF6 family), cream background, amber/gold accent
-- **Typography**: Playfair Display (serif headings) + Inter (sans body)
-- **Theme**: CSS custom properties in `artifacts/subbox/src/index.css`
-
-## Key Commands
-
-```bash
-pnpm run typecheck                                    # Full typecheck
-pnpm --filter @workspace/api-spec run codegen         # Regenerate API hooks + Zod schemas
-pnpm --filter @workspace/db run push                  # Push schema changes to DB (dev)
-pnpm --filter @workspace/db run seed                  # Seed sample data
+```mermaid
+graph TD
+    Client[React 19 Frontend] <-->|JSON REST API| Server[Express 5 Backend]
+    Server <-->|Drizzle ORM| Postgres[(PostgreSQL DB)]
+    Server <-->|Mongoose| Mongo[(MongoDB)]
+    
+    subgraph Postgres Schema (ACID Transactional)
+        users[Users Table]
+        customers[Customers Table]
+        subscriptions[Subscriptions Table]
+        payments[Payments Table]
+    end
+    
+    subgraph MongoDB Collections (Flexible Meta)
+        preferences[Customer Preferences]
+        attributes[Product Attributes]
+    end
+    
+    Client -->|API Requests validated by Zod| Server
+    Server -->|Retrieves profile & quiz responses| Mongo
+    Server -->|Calculates recommendations & runs billing| Postgres
 ```
 
-## Authentication
+### Architectural Decisions
+* **Polyglot Persistence**: 
+  * **PostgreSQL** handles structured, highly relational data requiring strict ACID compliance (user accounts, subscriptions, payments, and billing cycles).
+  * **MongoDB** manages highly variable, semi-structured data (quiz questions/answers and dynamic product attributes) which differ significantly based on the box category (beauty, snacks, fitness, books).
+* **Automated Type Safety**: The codebase serves as a single source of truth using an OpenAPI 3.0 specification (`lib/api-spec/openapi.yaml`). The client hooks and Zod validators are automatically compiled from this specification using Orval.
 
-- **Login**: `POST /api/auth/login` (email + password)
-- **Register**: `POST /api/auth/register` (email, password, role: customer|vendor, firstName, lastName, companyName?)
-- **Logout**: `POST /api/auth/logout`
-- **Current user**: `GET /api/auth/me`
-- Sessions stored in PostgreSQL `session` table via `connect-pg-simple`
-- `SESSION_SECRET` env var required
-- Role-based routing: customers see Customer Portal; vendors see Vendor Portal
+---
 
-### Demo Accounts
+## ✨ Key Features
 
-| Role | Email | Password |
-|------|-------|----------|
-| Customer | alex@demo.com | demo123 |
-| Vendor | vendor@demo.com | demo123 |
+* **🔄 Polyglot Data Synchronization**: Seamlessly merges data across PostgreSQL (identities, plans) and MongoDB (custom configurations, reviews) using shared integer identifiers.
+* **🛡️ End-to-End Type Safety & Validation**: Auto-generates client-side React Query hooks and server-side Zod validators directly from the OpenAPI spec, eliminating API contract mismatch bugs.
+* **💳 Automated Subscription Billing**: Implements structured billing portals tracking payments, card information, and active subscription plans with full referential integrity.
+* **📊 Role-Based Analytics Dashboards**: Displays interactive revenue tracking, product inventory forecasts, and subscription churn analysis built with Recharts for both customers and vendors.
 
-## Pages (all fully implemented with real auth)
+---
 
-| Route | Role | Page | Description |
-|-------|------|------|-------------|
-| `/login` | public | Login | Email + password sign-in |
-| `/register` | public | Register | Role selector (Customer/Vendor) + signup form |
-| `/` | customer | Dashboard | Overview: next box, stats, subscriptions, trending |
-| `/boxes` | customer | Box History | Grid of past/upcoming boxes, click for product detail |
-| `/subscriptions` | customer | Subscriptions | Manage plans: pause, skip, cancel |
-| `/quiz` | customer | Preference Quiz | Per-box-type dynamic questionnaire |
-| `/recommendations` | customer | Recommendations | AI-powered + trending product grid |
-| `/reviews` | customer | Reviews | Community reviews with rating summary |
-| `/gifts` | customer | Gift Subscriptions | Send/manage gift boxes |
-| `/billing` | customer | Billing Portal | Payment history + active plan billing |
-| `/vendor` | both | Vendor Portal | Partner submissions, approve/reject |
-| `/analytics` | both | Analytics | Revenue charts, inventory forecast, churn |
+## 📂 Project Structure
 
-## Database Schema (9 tables)
+```
+├── artifacts/
+│   ├── subbox/          # React 19 + Vite 7 frontend (port 24988, Tailwind v4, shadcn/ui)
+│   ├── api-server/      # Express 5 + TypeScript API server (port 8080)
+│   └── mobile-app/      # React Native expo mobile client
+├── lib/
+│   ├── db/              # Drizzle ORM schemas & PostgreSQL migrations
+│   ├── api-client-react/# Auto-generated React Query hooks (via Orval)
+│   ├── api-zod/         # Auto-generated Zod validators (via Orval)
+│   └── api-spec/        # OpenAPI 3.0 spec (source of truth for codegen)
+```
 
-- `users` — auth accounts (email, passwordHash, role, customerId|vendorId FK)
-- `session` — express-session storage (connect-pg-simple)
-- `customers` — subscriber accounts
-- `addresses` — shipping addresses
-- `plans` — subscription plan catalog
-- `subscriptions` — active/paused/cancelled subscriptions
-- `products` — product catalog with vendor + attributes
-- `vendors` — vendor/partner accounts
-- `boxes` — shipped box records with ratings
-- `box_products` — junction: which products in each box
-- `preferences` — per-customer per-box-type quiz answers
-- `reviews` — product reviews from subscribers
-- `gift_subscriptions` — gift purchases
-- `payments` — billing/payment history
+---
 
-## Important Notes
+## ⚙️ Installation & Execution
 
-- `lib/api-zod/src/index.ts` must only export from `./generated/api` (no `.schemas` sub-file)
-- Vendor POST uses `SubmitVendorBody` (not `CreateVendorBody`) from Zod — matches OpenAPI
-- `SESSION_SECRET` env var is set in environment secrets
-- Session table must exist in DB before server starts (created via `CREATE TABLE IF NOT EXISTS "session"`)
-- All customer pages use `useAuth()` to get `user.customerId` dynamically (no hardcoded IDs)
+### Prerequisites
+* Node.js v24+
+* pnpm v9+
+* Running PostgreSQL and MongoDB instances
+
+### Setup
+1. Clone the repository and install dependencies:
+   ```bash
+   pnpm install
+   ```
+2. Configure your environment variables. Create a `.env` file in the root:
+   ```env
+   DATABASE_URL=postgresql://user:password@localhost:5432/dbname
+   MONGODB_URI=mongodb://localhost:27017/dbname
+   SESSION_SECRET=your_super_secret_key
+   ```
+3. Generate database migrations and seed sample data:
+   ```bash
+   # Push schema to PostgreSQL database
+   pnpm --filter @workspace/db run push
+   
+   # Run both PostgreSQL and MongoDB seeders
+   pnpm --filter @workspace/db run seed
+   ```
+4. Start the development servers:
+   ```bash
+   pnpm run dev
+   ```
+   The React frontend will be available at `http://localhost:24988` and the Express API at `http://localhost:8080`.
